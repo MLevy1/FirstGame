@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Game 0.05</title>
+	<title>Game 0.06</title>
 	<style>
 		body {
 			margin: 0;
@@ -156,6 +156,21 @@ function createCharacter(color) {
     character.projectileSpeed = 9;
     character.projectileRadius = 0.15;
     character.projectileDamage = 10;
+
+    //Establish special attack properties
+    character.specialDamage = 40;
+    character.specialRadius = 0.5;
+    character.specialSpeed = 7;
+
+    character.specialStartup = 1;
+    character.specialRecovery = 2;
+
+    character.specialCooldown = 12;
+    character.specialCooldownTimer = 0;
+
+    character.isSpecialAttacking = false;
+    character.specialCooldownPending = false;
+
 
     //Establish barrage properties
     character.isBarraging = false;
