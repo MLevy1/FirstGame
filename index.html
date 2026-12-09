@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Game 0.03</title>
+	<title>Game 0.05</title>
 	<style>
 		body {
 			margin: 0;
@@ -10,7 +10,7 @@
 		}
 
 		canvas {
-			display: block;
+			display: block
 		}
 
 		button {
@@ -85,12 +85,18 @@
     		height: 50px;
     		font-size: 20px;
 		}
+		
+		#block {
+    		right: 110px;
+    		font-size: 18px;
+		}
     </style>
 </head>
 <body>
 	<button id="left"><</button>
 	<button id="right">></button>
 	<button id="attack">Attack</button>
+	<button id="block">Block</button>
 	<div id="playerHealth">Player: 100</div>
 	<div id="opponentHealth">Opponent: 100</div>
 	<div id="result" hidden>
@@ -131,10 +137,48 @@ scene.add(grid);
 //creates character
 function createCharacter(color) {
 
-    const character = new THREE.Group();
+   const character = new THREE.Group();
 
-    character.maxHealth = 100;
-    character.health = 100;
+	character.baseColor = color;
+
+   character.maxHealth = 100;
+
+   character.health = 100;
+
+	//Assign cooldown properties
+	character.attackCooldown = 1;
+	
+	character.attackTimer = 0;
+	
+	//Assign startup properties
+	character.attackStartup = 0.5;
+	character.startupTimer = 0;
+	
+	character.pendingTarget = null;
+	
+	//Store the intended target position
+	character.targetPosition = null;
+	
+	//Assign a targeting property
+	character.trackingAttack = false;
+	
+	
+	//Assign recovery properties
+	character.attackRecovery = 0.4;
+	character.recoveryTimer = 0;
+
+	//Assign defensive properties
+	character.isBlocking = false;
+
+	character.blockDuration = 1.5;
+	character.blockTimer = 0;
+
+	character.blockReduction = 0.8;
+
+	character.blockRecovery = 1.5;
+
+	character.blockCooldown = 3;
+	character.blockCooldownTimer = 0;
 
     const body = new THREE.Mesh(
         new THREE.BoxGeometry(0.7, 1.2, 0.4),
@@ -173,7 +217,6 @@ player.position.set(0, 0, 5);
 
 scene.add(player);
 
-
 //create and add opponent character (npc)
 const opponent = createCharacter(0xcc3333);
 
@@ -181,10 +224,187 @@ opponent.position.set(0, 0, -5);
 
 scene.add(opponent);
 
+opponent.attackRecovery = 2;
+opponent.defenseRange = 3;
+opponent.defenseChance = 0.5;
+
+//Create block initiation function
+function startBlock(character) {
+
+    if (gameOver) return;
+    if (character.isBlocking) return;
+    if (character.pendingTarget !== null) return;
+    if (character.recoveryTimer > 0) return;
+    if (character.blockCooldownTimer > 0) return;
+
+    character.isBlocking = true;
+    character.blockTimer = character.blockDuration;
+}
+
+//create function to end blocking
+function endBlock(character) {
+
+    if (!character.isBlocking) return;
+
+    character.isBlocking = false;
+    character.blockTimer = 0;
+
+    character.recoveryTimer = character.blockRecovery;
+
+	 character.blockCooldownTimer = character.blockCooldown;
+}
+
+function updateBlock(character, delta) {
+
+    character.blockCooldownTimer = Math.max(
+        0, character.blockCooldownTimer - delta
+    );
+
+    if (!character.isBlocking) return;
+
+    character.blockTimer -= delta;
+
+    if (character.blockTimer <= 0) {
+        endBlock(character);
+    }
+}
+
+//Defensive ai
+function updateOpponentDefense() {
+
+    if (gameOver) return;
+    if (opponent.isBlocking) return;
+    if (opponent.pendingTarget !== null) return;
+    if (opponent.recoveryTimer > 0) return;
+    if (opponent.blockCooldownTimer > 0) return;
+
+    for (const projectile of projectiles) {
+
+        if (projectile.target !== opponent) continue;
+        if (projectile.defenseEvaluated) continue;
+
+        const dz = opponent.position.z -
+            projectile.position.z;
+
+        const timeToImpact = dz / projectile.velocity.z;
+
+        if (timeToImpact <= 0) continue;
+
+        const distance = Math.abs(dz);
+
+        if (distance > opponent.defenseRange) continue;
+
+        const impactX = projectile.position.x +
+            projectile.velocity.x * timeToImpact;
+
+        const difference = Math.abs(
+            impactX - opponent.position.x
+        );
+
+        if (difference > 0.5) continue;
+
+        projectile.defenseEvaluated = true;
+
+        if (Math.random() < opponent.defenseChance) {
+            startBlock(opponent);
+            return;
+        }
+    }
+}
+
+//attack initiation function
+function startAttack(attacker, target) {
+
+    if (gameOver) return;
+    if (attacker.attackTimer > 0) return;
+    if (attacker.pendingTarget !== null) return;
+
+	//Prevent attacks during recovery
+	if (attacker.recoveryTimer > 0) return;
+    attacker.pendingTarget = target;
+
+	// Lock the target when preparing an attack
+	
+	attacker.targetPosition = target.position.clone();
+	
+	//Prevent attacking while blocking
+	if (attacker.isBlocking) return;
+	
+	//Randomize the opponent's targeting behavior
+	attacker.trackingAttack = 
+    attacker === opponent && Math.random() < 0.5;
+	
+
+    attacker.startupTimer = attacker.attackStartup;
+}
+
+//Process pending attacks
+function updateAttack(character, delta) {
+	//Update the recovery timer
+	
+	character.recoveryTimer = Math.max(
+   	0, character.recoveryTimer - delta
+	);
+	
+    if (character.pendingTarget === null) return;
+
+    character.startupTimer -= delta;
+
+    if (character.startupTimer <= 0) {
+
+        launchProjectile(
+            character,
+            character.pendingTarget
+        );
+
+        character.pendingTarget = null;
+
+			//Clear the stored position
+			character.targetPosition = null;
+
+        character.startupTimer = 0;
+
+			//Start the recovery period
+			character.recoveryTimer = character.attackRecovery;
+    }
+}
+
+
+//examines the character's existing attack properties to determine its appearance
+
+function updateCharacterVisuals(character) {
+
+    let color = character.baseColor;
+
+    if (character.isBlocking) {
+    	 color = 0x00cc66;
+	 } else if (character.pendingTarget !== null) {
+    	 color = character.trackingAttack
+       ? 0xcc33ff
+       : 0xff8800;
+
+    } else if (character.recoveryTimer > 0) {
+        color = 0x999999;
+    }
+
+    for (const mesh of character.children) {
+        mesh.material.color.set(color);
+    }
+}
+
+
+
+
 //lauches projectile
 function launchProjectile(attacker, target) {
 
 	if (gameOver) return;
+	
+	//Enforce the cooldown
+	
+	if (attacker.attackTimer > 0) return;
+
+	attacker.attackTimer = attacker.attackCooldown;
 
    const color = attacker === player
    ? 0xffff00
@@ -199,13 +419,17 @@ function launchProjectile(attacker, target) {
 	
 	projectile.damage = 10;
 
-   const destination = target.position.clone();
+	//Use the stored position
+   const destination = attacker.trackingAttack
+    ? target.position.clone()
+    : attacker.targetPosition.clone();
+
    destination.y = 1.2;
 
    projectile.velocity = destination
         .sub(projectile.position)
         .normalize()
-        .multiplyScalar(6);
+        .multiplyScalar(9);
 
    scene.add(projectile);
 
@@ -232,6 +456,12 @@ function checkHit(projectile) {
 
 // applies damage to a character
 function applyDamage(character, damage) {
+
+	if (character.isBlocking) {
+   	damage *= (1 - character.blockReduction);
+	}
+
+	damage = Math.round(damage);
 
     character.health = Math.max(
         0, character.health - damage
@@ -280,13 +510,20 @@ let gameOver = false;
 
 //moves character
 function moveCharacter(character, direction, delta) {
-    const speed = 4;
+	//Prevent movement during recovery
+	if (character.recoveryTimer > 0) return;
+	
+	if (character.pendingTarget !== null) return;
+	
+	if (character.isBlocking) return;
+	
+   const speed = 4;
 
-    character.position.x += direction * speed * delta;
+   character.position.x += direction * speed * delta;
 
-    character.position.x = THREE.MathUtils.clamp(
-        character.position.x, -5, 5
-    );
+   character.position.x = THREE.MathUtils.clamp(
+       character.position.x, -5, 5
+   );
 }
 
 //create camera
@@ -361,9 +598,25 @@ document.getElementById("attack")
     .addEventListener("pointerdown", (event) => {
 
         event.preventDefault();
-        launchProjectile(player, opponent);
+        startAttack(player, opponent);
 
     });
+
+const blockButton = document.getElementById("block");
+
+blockButton.addEventListener("pointerdown", (event) => {
+
+    event.preventDefault();
+
+    blockButton.setPointerCapture(event.pointerId);
+
+    startBlock(player);
+});
+
+blockButton.addEventListener("lostpointercapture", () => {
+
+    endBlock(player);
+});
 
 document.getElementById("restart")
     .addEventListener("click", () => {
@@ -387,6 +640,7 @@ window.addEventListener("keyup", (event) => {
 
 let previousTime = performance.now();
 
+//###ANIMATION LOOP###
 renderer.setAnimationLoop((time) => {
 
    const delta = Math.min(
@@ -396,37 +650,56 @@ renderer.setAnimationLoop((time) => {
    previousTime = time;
 
 	if (gameOver) return;
+	
+	//Update the timers
+
+	player.attackTimer = Math.max(
+   	0, player.attackTimer - delta
+	);
+
+	opponent.attackTimer = Math.max(
+		0, opponent.attackTimer - delta
+	);
+	
+	updateAttack(player, delta);
+	updateAttack(opponent, delta);
+	
+	updateBlock(player, delta);
+	updateBlock(opponent, delta);
+
+	updateOpponentDefense();
 
    moveCharacter(player, direction, delta);
 
 	moveCharacter(opponent, opponentDirection, delta);
 
-if (opponent.position.x >= 5) {
-    opponentDirection = -1;
-}
+	if (opponent.position.x >= 5) {
+   	opponentDirection = -1;
+	}
 
-if (opponent.position.x <= -5) {
-    opponentDirection = 1;
-}
+	if (opponent.position.x <= -5) {
+   	opponentDirection = 1;
+	}
 
-opponentAttackTimer += delta;
+	opponentAttackTimer += delta;
 
-if (opponentAttackTimer >= 3) {
+	//###OPPONENT ATTACK###
+	if (opponentAttackTimer >= 3) {
 
-    launchProjectile(opponent, player);
+   	startAttack(opponent, player);
 
-    opponentAttackTimer = 0;
-}
+   	opponentAttackTimer = 0;
+	}
 
-for (let i = projectiles.length - 1; i >= 0; i--) {
+	for (let i = projectiles.length - 1; i >= 0; i--) {
 
-    const projectile = projectiles[i];
+		const projectile = projectiles[i];
 
-    projectile.position.addScaledVector(
-        projectile.velocity, delta
-    );
+   	projectile.position.addScaledVector(
+			projectile.velocity, delta
+		);
 
-    if (checkHit(projectile)) {
+		if (checkHit(projectile)) {
 
 			applyDamage(
 				projectile.target,
@@ -436,23 +709,27 @@ for (let i = projectiles.length - 1; i >= 0; i--) {
 			removeProjectile(i);
 
 			if (gameOver) break;
+			
+		} else if (
+			Math.abs(projectile.position.z) > 8 ||
+			Math.abs(projectile.position.x) > 6
+		) {
+		
+		removeProjectile(i);
+		
+		}
+	}
 
-    } else if (
-        Math.abs(projectile.position.z) > 8 ||
-        Math.abs(projectile.position.x) > 6
-    ) {
+	document.getElementById("playerHealth").textContent =
+   	"Player: " + player.health;
 
-        removeProjectile(i);
-    }
-}
+	document.getElementById("opponentHealth").textContent =
+   	"Opponent: " + opponent.health;
 
-document.getElementById("playerHealth").textContent =
-    "Player: " + player.health;
+	updateCharacterVisuals(player);
+	updateCharacterVisuals(opponent);
 
-document.getElementById("opponentHealth").textContent =
-    "Opponent: " + opponent.health;
-
-renderer.render(scene, camera);
+	renderer.render(scene, camera);
 
 });
 </script>
