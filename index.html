@@ -137,66 +137,99 @@ scene.add(grid);
 //creates character
 function createCharacter(color) {
 
-   const character = new THREE.Group();
+	const character = new THREE.Group();
 
 	character.baseColor = color;
+    character.velocityX = 0;
 
-   character.maxHealth = 100;
 
-   character.health = 100;
+    //Assign health properties
+	character.maxHealth = 100;
+	character.health = 100;
 
-	//Assign cooldown properties
+	//Assign attack properties
 	character.attackCooldown = 1;
-	
 	character.attackTimer = 0;
-	
-	//Assign startup properties
 	character.attackStartup = 0.5;
-	character.startupTimer = 0;
-	
+
+    //Create default projectile properties
+    character.projectileSpeed = 9;
+    character.projectileRadius = 0.15;
+    character.projectileDamage = 10;
+
+    //Establish barrage properties
+    character.isBarraging = false;
+
+    character.barrageCount = 3;
+    character.barrageInterval = 0.25;
+
+    character.barrageRemaining = 0;
+    character.barrageTimer = 0;
+    character.barrageTarget = null;
+    character.barrageAim = null;
+
+    character.barragePattern = "sequential";
+    character.sweepDirection = 1;
+
+    character.isAreaAttacking = false;
+
+    character.areaRadius = 2;
+    character.areaDuration = 1;
+    character.areaDamage = 20;
+
+    character.areaTimer = 0;
+    character.areaTarget = null;
+    character.areaPosition = null;
+
+    character.areaMarker = null;
+    character.areaProjectile = null;
+
+    //Initialize the startup timer
+    character.startupTimer = 0;
+
+    //Store the pending target
 	character.pendingTarget = null;
-	
+
 	//Store the intended target position
 	character.targetPosition = null;
-	
+
 	//Assign a targeting property
 	character.trackingAttack = false;
-	
-	
+
 	//Assign recovery properties
 	character.attackRecovery = 0.4;
 	character.recoveryTimer = 0;
 
 	//Assign defensive properties
 	character.isBlocking = false;
-
 	character.blockDuration = 1.5;
 	character.blockTimer = 0;
-
 	character.blockReduction = 0.8;
-
 	character.blockRecovery = 1.5;
-
 	character.blockCooldown = 3;
 	character.blockCooldownTimer = 0;
 
-    const body = new THREE.Mesh(
-        new THREE.BoxGeometry(0.7, 1.2, 0.4),
-        new THREE.MeshBasicMaterial({color: color})
-    );
+    //Create the character's body
+	const body = new THREE.Mesh(
+		new THREE.BoxGeometry(0.7, 1.2, 0.4),
+		new THREE.MeshBasicMaterial({color: color})
+	);
 
-    body.position.y = 0.6;
-    character.add(body);
+    //Place the character's body in the scene
+	body.position.y = 0.6;
+	character.add(body);
 
-    const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.4, 0.4, 0.4),
-        new THREE.MeshBasicMaterial({color: color})
-    );
+    //Create the character's head
+	const head = new THREE.Mesh(
+		new THREE.BoxGeometry(0.4, 0.4, 0.4),
+		new THREE.MeshBasicMaterial({color: color})
+	);
 
-    head.position.y = 1.4;
-    character.add(head);
+    //Place the character's head in the scene
+	head.position.y = 1.4;
+	character.add(head);
 
-    return character;
+	return character;
 }
 
 //creates projectile
@@ -228,14 +261,29 @@ opponent.attackRecovery = 2;
 opponent.defenseRange = 3;
 opponent.defenseChance = 0.5;
 
+//Define the opponent's attack library
+opponent.availableAttacks = [
+    "direct",
+    "tracking",
+    "spread",
+    "predictive",
+    "barrage",
+    "sweep",
+    "area"
+];
+
+opponent.lastAttackType = null;
+
 //Create block initiation function
 function startBlock(character) {
 
     if (gameOver) return;
     if (character.isBlocking) return;
+    if (character.isBarraging) return;
     if (character.pendingTarget !== null) return;
     if (character.recoveryTimer > 0) return;
     if (character.blockCooldownTimer > 0) return;
+    if (character.isAreaAttacking) return;
 
     character.isBlocking = true;
     character.blockTimer = character.blockDuration;
@@ -274,9 +322,11 @@ function updateOpponentDefense() {
 
     if (gameOver) return;
     if (opponent.isBlocking) return;
+    if (opponent.isBarraging) return;
     if (opponent.pendingTarget !== null) return;
     if (opponent.recoveryTimer > 0) return;
     if (opponent.blockCooldownTimer > 0) return;
+    if (opponent.isAreaAttacking) return;
 
     for (const projectile of projectiles) {
 
@@ -301,7 +351,7 @@ function updateOpponentDefense() {
             impactX - opponent.position.x
         );
 
-        if (difference > 0.5) continue;
+        if (difference > 0.35 + projectile.radius) continue;
 
         projectile.defenseEvaluated = true;
 
@@ -313,77 +363,168 @@ function updateOpponentDefense() {
 }
 
 //attack initiation function
-function startAttack(attacker, target) {
+function startAttack(
+    attacker,
+    target,
+    attackType = "direct"
+) {
 
     if (gameOver) return;
     if (attacker.attackTimer > 0) return;
     if (attacker.pendingTarget !== null) return;
+    if (attacker.recoveryTimer > 0) return;
+    if (attacker.isBlocking) return;
+    if (attacker.isBarraging) return;
+    if (attacker.isAreaAttacking) return;
 
-	//Prevent attacks during recovery
-	if (attacker.recoveryTimer > 0) return;
+    attacker.attackType = attackType;
+
     attacker.pendingTarget = target;
 
-	// Lock the target when preparing an attack
-	
-	attacker.targetPosition = target.position.clone();
-	
-	//Prevent attacking while blocking
-	if (attacker.isBlocking) return;
-	
-	//Randomize the opponent's targeting behavior
-	attacker.trackingAttack = 
-    attacker === opponent && Math.random() < 0.5;
-	
+    attacker.targetPosition =
+        target.position.clone();
 
-    attacker.startupTimer = attacker.attackStartup;
+    attacker.trackingAttack =
+        attackType === "tracking";
+
+    attacker.sweepDirection =
+        Math.random() < 0.5 ? -1 : 1;
+
+    attacker.startupTimer =
+        attacker.attackStartup;
+}
+
+
+function chooseOpponentAttack() {
+
+    const choices = opponent.availableAttacks.filter(
+        type => type !== opponent.lastAttackType
+    );
+
+    const attackType = choices[
+        Math.floor(Math.random() * choices.length)
+    ];
+
+    opponent.lastAttackType = attackType;
+
+    return attackType;
+}
+
+function releaseAttack(character) {
+
+    const target = character.pendingTarget;
+
+    switch (character.attackType) {
+
+        case "spread":
+            launchSpreadAttack(character, target);
+            break;
+
+        case "predictive":
+            launchPredictiveAttack(character, target);
+            break;
+
+        case "barrage":
+            startBarrage(character, target);
+            break;
+
+        case "sweep":
+            startBarrage(character, target, "sweep");
+            break;
+
+        case "area":
+            startAreaAttack(character, target);
+            break;
+
+        default:
+            launchProjectile(character, target);
+            break;
+    }
+
+    if (
+        !character.isBarraging &&
+        !character.isAreaAttacking
+    ) {
+
+        character.recoveryTimer =
+            character.attackRecovery;
+
+        character.attackTimer =
+            character.attackCooldown;
+    }
 }
 
 //Process pending attacks
 function updateAttack(character, delta) {
-	//Update the recovery timer
-	
-	character.recoveryTimer = Math.max(
-   	0, character.recoveryTimer - delta
-	);
-	
+
+    character.recoveryTimer = Math.max(
+        0, character.recoveryTimer - delta
+    );
+
     if (character.pendingTarget === null) return;
 
     character.startupTimer -= delta;
 
     if (character.startupTimer <= 0) {
 
-        launchProjectile(
-            character,
-            character.pendingTarget
-        );
+        releaseAttack(character);
 
         character.pendingTarget = null;
-
-			//Clear the stored position
-			character.targetPosition = null;
-
+        character.targetPosition = null;
         character.startupTimer = 0;
+    }
+}
 
-			//Start the recovery period
-			character.recoveryTimer = character.attackRecovery;
+//Determines the color of the character based on its attack type
+function getAttackColor(character) {
+
+    switch (character.attackType) {
+
+        case "tracking":
+            return 0xcc33ff;
+
+        case "spread":
+            return 0xffffff;
+
+        case "predictive":
+            return 0xff33aa;
+
+        case "barrage":
+            return 0x00ccff;
+
+        case "sweep":
+            return character.sweepDirection === 1
+                ? 0xffff00
+                : 0xff00ff;
+
+        case "area":
+            return 0xff6600;
+
+        default:
+            return 0xff8800;
     }
 }
 
 
 //examines the character's existing attack properties to determine its appearance
-
 function updateCharacterVisuals(character) {
 
     let color = character.baseColor;
 
     if (character.isBlocking) {
-    	 color = 0x00cc66;
-	 } else if (character.pendingTarget !== null) {
-    	 color = character.trackingAttack
-       ? 0xcc33ff
-       : 0xff8800;
+
+        color = 0x00cc66;
+
+    } else if (
+        character.pendingTarget !== null ||
+        character.isBarraging ||
+        character.isAreaAttacking
+    ) {
+
+        color = getAttackColor(character);
 
     } else if (character.recoveryTimer > 0) {
+
         color = 0x999999;
     }
 
@@ -392,50 +533,297 @@ function updateCharacterVisuals(character) {
     }
 }
 
-
-
-
 //lauches projectile
-function launchProjectile(attacker, target) {
+function launchProjectile(attacker, target, aimPosition = null) {
 
-	if (gameOver) return;
-	
-	//Enforce the cooldown
-	
-	if (attacker.attackTimer > 0) return;
+    //Prevent attacks after the game is over
+    if (gameOver) return;
 
-	attacker.attackTimer = attacker.attackCooldown;
+    const color = attacker === player
+    ? 0xffff00
+    : 0xff8800;
 
-   const color = attacker === player
-   ? 0xffff00
-   : 0xff8800;
+    //Use the configurable radius
+    const projectile = createProjectile(
+        color,
+        attacker.projectileRadius
+    );
 
-	const projectile = createProjectile(color, 0.15);
+    projectile.radius = attacker.projectileRadius;
 
-   projectile.position.copy(attacker.position);
-   projectile.position.y = 1.2;
+    projectile.position.copy(attacker.position);
+    projectile.position.y = 1.2;
 
-	projectile.target = target;
-	
-	projectile.damage = 10;
+    projectile.target = target;
 
-	//Use the stored position
-   const destination = attacker.trackingAttack
-    ? target.position.clone()
-    : attacker.targetPosition.clone();
+    //Use configurable damage
+    projectile.damage = attacker.projectileDamage;
 
-   destination.y = 1.2;
+    //Use the stored position
+    const destination = aimPosition !== null
+        ? aimPosition.clone()
+        : attacker.trackingAttack
+            ? target.position.clone()
+            : attacker.targetPosition.clone();
 
-   projectile.velocity = destination
+    destination.y = 1.2;
+
+    projectile.velocity = destination
         .sub(projectile.position)
         .normalize()
-        .multiplyScalar(9);
+        .multiplyScalar(attacker.projectileSpeed);
 
-   scene.add(projectile);
+    scene.add(projectile);
 
-	projectiles.push(projectile);
+    projectiles.push(projectile);
 
-   return projectile;
+    return projectile;
+}
+
+function launchSpreadAttack(attacker, target) {
+
+    const center = attacker.trackingAttack
+        ? target.position.clone()
+        : attacker.targetPosition.clone();
+
+    const offsets = [-1.5, 0, 1.5];
+
+    for (const offset of offsets) {
+
+        const aimPosition = center.clone();
+
+        aimPosition.x += offset;
+
+        launchProjectile(
+            attacker,
+            target,
+            aimPosition
+        );
+    }
+}
+
+function launchPredictiveAttack(attacker, target) {
+
+    const aimPosition = target.position.clone();
+
+    const distance = Math.abs(
+        target.position.z - attacker.position.z
+    );
+
+    const travelTime =
+        distance / attacker.projectileSpeed;
+
+    aimPosition.x += target.velocityX * travelTime;
+
+    aimPosition.x = THREE.MathUtils.clamp(
+        aimPosition.x, -5, 5
+    );
+
+    launchProjectile(
+        attacker,
+        target,
+        aimPosition
+    );
+}
+
+function startBarrage(
+    attacker,
+    target,
+    pattern = "sequential"
+) {
+
+    attacker.isBarraging = true;
+
+    attacker.barragePattern = pattern;
+
+    attacker.barrageCount =
+        pattern === "sweep" ? 5 : 3;
+
+    attacker.barrageInterval =
+        pattern === "sweep" ? 0.35 : 0.25;
+
+    attacker.barrageRemaining =
+        attacker.barrageCount;
+
+    attacker.barrageTimer = 0;
+
+    attacker.barrageTarget = target;
+
+    attacker.barrageAim =
+        target.position.clone();
+}
+
+
+function updateBarrage(character, delta) {
+
+    if (gameOver) return;
+    if (!character.isBarraging) return;
+
+    character.barrageTimer -= delta;
+
+    while (
+        character.barrageTimer <= 0 &&
+        character.barrageRemaining > 0
+    ) {
+
+        const shotIndex =
+            character.barrageCount -
+            character.barrageRemaining;
+
+        const offsets = [0, -1.5, 1.5];
+
+        const aimPosition =
+            character.barrageAim.clone();
+
+        if (character.barragePattern === "sweep") {
+
+            const progress =
+                shotIndex / (character.barrageCount - 1);
+
+            aimPosition.x =
+                character.sweepDirection *
+                (-5 + progress * 10);
+
+        } else {
+
+            const offsets = [0, -1.5, 1.5];
+
+            aimPosition.x +=
+                offsets[shotIndex % offsets.length];
+        }
+
+        launchProjectile(
+            character,
+            character.barrageTarget,
+            aimPosition
+        );
+
+        character.barrageRemaining--;
+
+        character.barrageTimer +=
+            character.barrageInterval;
+
+        if (character.barrageRemaining === 0) {
+
+            character.isBarraging = false;
+            character.barrageTarget = null;
+            character.barrageAim = null;
+
+            character.recoveryTimer =
+                character.attackRecovery;
+
+            character.attackTimer =
+                character.attackCooldown;
+        }
+    }
+}
+
+function startAreaAttack(attacker, target) {
+
+    attacker.isAreaAttacking = true;
+
+    attacker.areaTarget = target;
+
+    attacker.areaPosition =
+        target.position.clone();
+
+    attacker.areaTimer =
+        attacker.areaDuration;
+
+    const marker = new THREE.Mesh(
+        new THREE.PlaneGeometry(
+            attacker.areaRadius * 2,
+            1.5
+        ),
+        new THREE.MeshBasicMaterial({
+            color: 0xff3333,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false
+        })
+    );
+
+    marker.rotation.x = -Math.PI / 2;
+
+    marker.position.copy(
+        attacker.areaPosition
+    );
+
+    marker.position.y = 0.03;
+
+    scene.add(marker);
+
+    attacker.areaMarker = marker;
+
+    const projectile = createProjectile(
+        0xff8800,
+        0.5
+    );
+
+    projectile.position.copy(
+        attacker.areaPosition
+    );
+
+    projectile.position.y = 5;
+
+    scene.add(projectile);
+
+    attacker.areaProjectile = projectile;
+}
+
+function updateAreaAttack(character, delta) {
+
+    if (gameOver) return;
+    if (!character.isAreaAttacking) return;
+
+    character.areaTimer -= delta;
+
+    const progress = THREE.MathUtils.clamp(
+        1 - character.areaTimer /
+            character.areaDuration,
+        0, 1
+    );
+
+    character.areaProjectile.position.y =
+        5 - progress * 4.5;
+
+    if (character.areaTimer <= 0) {
+
+        const difference = Math.abs(
+            character.areaTarget.position.x -
+            character.areaPosition.x
+        );
+
+        if (difference <= character.areaRadius) {
+
+            applyDamage(
+                character.areaTarget,
+                character.areaDamage
+            );
+        }
+
+        scene.remove(character.areaMarker);
+        scene.remove(character.areaProjectile);
+
+        character.areaMarker.geometry.dispose();
+        character.areaMarker.material.dispose();
+
+        character.areaProjectile.geometry.dispose();
+        character.areaProjectile.material.dispose();
+
+        character.areaMarker = null;
+        character.areaProjectile = null;
+        character.areaTarget = null;
+        character.areaPosition = null;
+
+        character.isAreaAttacking = false;
+
+        character.recoveryTimer =
+            character.attackRecovery;
+
+        character.attackTimer =
+            character.attackCooldown;
+    }
 }
 
 //checks if a charcter was hit
@@ -451,7 +839,11 @@ function checkHit(projectile) {
         projectile.position.z - target.position.z
     );
 
-    return dx <= 0.5 && dz <= 0.35;
+    //Adjust collision detection for different projectile sizes
+    return (
+        dx <= 0.35 + projectile.radius &&
+        dz <= 0.20 + projectile.radius
+    );
 }
 
 // applies damage to a character
@@ -510,20 +902,28 @@ let gameOver = false;
 
 //moves character
 function moveCharacter(character, direction, delta) {
-	//Prevent movement during recovery
-	if (character.recoveryTimer > 0) return;
-	
-	if (character.pendingTarget !== null) return;
-	
-	if (character.isBlocking) return;
-	
-   const speed = 4;
 
-   character.position.x += direction * speed * delta;
+    character.velocityX = 0;
 
-   character.position.x = THREE.MathUtils.clamp(
-       character.position.x, -5, 5
-   );
+    if (character.isBarraging) return;
+    if (character.isAreaAttacking) return;
+    if (character.recoveryTimer > 0) return;
+    if (character.pendingTarget !== null) return;
+    if (character.isBlocking) return;
+
+    const speed = 4;
+    const previousX = character.position.x;
+
+    character.position.x += direction * speed * delta;
+
+    character.position.x = THREE.MathUtils.clamp(
+        character.position.x, -5, 5
+    );
+
+    if (delta > 0) {
+        character.velocityX =
+            (character.position.x - previousX) / delta;
+    }
 }
 
 //create camera
@@ -663,7 +1063,13 @@ renderer.setAnimationLoop((time) => {
 	
 	updateAttack(player, delta);
 	updateAttack(opponent, delta);
-	
+
+    updateBarrage(player, delta);
+    updateBarrage(opponent, delta);
+
+    updateAreaAttack(player, delta);
+    updateAreaAttack(opponent, delta);
+
 	updateBlock(player, delta);
 	updateBlock(opponent, delta);
 
@@ -681,16 +1087,25 @@ renderer.setAnimationLoop((time) => {
    	opponentDirection = 1;
 	}
 
-	opponentAttackTimer += delta;
-
+    if (
+        opponent.pendingTarget === null &&
+        !opponent.isBarraging &&
+        !opponent.isAreaAttacking &&
+        !opponent.isBlocking &&
+        opponent.recoveryTimer <= 0
+    ) {
+        opponentAttackTimer += delta;
+    }
 	//###OPPONENT ATTACK###
-	if (opponentAttackTimer >= 3) {
+    if (opponentAttackTimer >= 1.5) {
 
-   	startAttack(opponent, player);
+        const attackType = chooseOpponentAttack();
 
-   	opponentAttackTimer = 0;
-	}
+        startAttack(opponent, player, attackType);
 
+        opponentAttackTimer = 0;
+    }
+    
 	for (let i = projectiles.length - 1; i >= 0; i--) {
 
 		const projectile = projectiles[i];
