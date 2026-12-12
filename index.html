@@ -90,12 +90,28 @@
     		right: 110px;
     		font-size: 18px;
 		}
+
+        #special {
+            right: 200px;
+            font-size: 18px;
+        }
+        
+        button.unavailable {
+            opacity: 0.4;
+        }
+
+        button.special-ready {
+            background: #883333cc;
+            border-color: #ff6666;
+        }
+
     </style>
 </head>
 <body>
 	<button id="left"><</button>
 	<button id="right">></button>
 	<button id="attack">Attack</button>
+    <button id="special">Special</button>
 	<button id="block">Block</button>
 	<div id="playerHealth">Player: 100</div>
 	<div id="opponentHealth">Opponent: 100</div>
@@ -289,6 +305,8 @@ opponent.availableAttacks = [
 
 opponent.lastAttackType = null;
 
+opponent.specialChance = 0.20;
+
 //Create block initiation function
 function startBlock(character) {
 
@@ -394,6 +412,19 @@ function startAttack(
 
     attacker.attackType = attackType;
 
+    //Enforce the special attack cooldown
+    if (
+        attackType === "special" &&
+        (
+            attacker.specialCooldownTimer > 0 ||
+            attacker.specialCooldownPending
+        )
+    ) return;
+
+    //Modify attack initiation
+    attacker.isSpecialAttacking =
+        attackType === "special";
+
     attacker.pendingTarget = target;
 
     attacker.targetPosition =
@@ -406,15 +437,37 @@ function startAttack(
         Math.random() < 0.5 ? -1 : 1;
 
     attacker.startupTimer =
-        attacker.attackStartup;
+    attacker.isSpecialAttacking
+        ? attacker.specialStartup
+        : attacker.attackStartup;
 }
 
 
 function chooseOpponentAttack() {
 
-    const choices = opponent.availableAttacks.filter(
+    const specialReady =
+        opponent.specialCooldownTimer <= 0 &&
+        !opponent.specialCooldownPending &&
+        opponent.attackTimer <= 0;
+
+    if (
+        specialReady &&
+        Math.random() < opponent.specialChance
+    ) {
+
+        opponent.lastAttackType = "special";
+
+        return "special";
+    }
+
+    let choices = opponent.availableAttacks.filter(
         type => type !== opponent.lastAttackType
     );
+
+    if (choices.length === 0) {
+
+        choices = opponent.availableAttacks;
+    }
 
     const attackType = choices[
         Math.floor(Math.random() * choices.length)
@@ -430,6 +483,10 @@ function releaseAttack(character) {
     const target = character.pendingTarget;
 
     switch (character.attackType) {
+
+        case "special":
+            launchSpecialAttack(character, target);
+            break;
 
         case "spread":
             launchSpreadAttack(character, target);
@@ -462,10 +519,19 @@ function releaseAttack(character) {
     ) {
 
         character.recoveryTimer =
-            character.attackRecovery;
+            character.isSpecialAttacking
+                ? character.specialRecovery
+                : character.attackRecovery;
 
         character.attackTimer =
             character.attackCooldown;
+            
+        if (character.isSpecialAttacking) {
+
+            character.specialCooldownPending = true;
+        }
+
+        character.isSpecialAttacking = false;
     }
 }
 
@@ -490,10 +556,35 @@ function updateAttack(character, delta) {
     }
 }
 
+//Create the cooldown update function
+function updateSpecialCooldown(character, delta) {
+
+    if (character.specialCooldownPending) {
+
+        if (character.recoveryTimer <= 0) {
+
+            character.specialCooldownTimer =
+                character.specialCooldown;
+
+            character.specialCooldownPending = false;
+        }
+
+        return;
+    }
+
+    character.specialCooldownTimer = Math.max(
+        0,
+        character.specialCooldownTimer - delta
+    );
+}
+
 //Determines the color of the character based on its attack type
 function getAttackColor(character) {
 
     switch (character.attackType) {
+
+        case "special":
+            return 0x990000;
 
         case "tracking":
             return 0xcc33ff;
@@ -520,6 +611,93 @@ function getAttackColor(character) {
     }
 }
 
+//Create the control update function
+
+function updateControls() {
+
+    const busy =
+        gameOver ||
+        player.pendingTarget !== null ||
+        player.recoveryTimer > 0 ||
+        player.isBlocking ||
+        player.isBarraging ||
+        player.isAreaAttacking;
+
+    const attackReady =
+        !busy &&
+        player.attackTimer <= 0;
+
+    const blockReady =
+        !busy &&
+        player.blockCooldownTimer <= 0;
+
+    const specialReady =
+        attackReady &&
+        player.specialCooldownTimer <= 0 &&
+        !player.specialCooldownPending;
+
+    attackControl.classList.toggle(
+        "unavailable",
+        !attackReady
+    );
+
+    blockControl.classList.toggle(
+        "unavailable",
+        !blockReady && !player.isBlocking
+    );
+
+    specialButton.classList.toggle(
+        "unavailable",
+        !specialReady
+    );
+
+    specialButton.classList.toggle(
+        "special-ready",
+        specialReady
+    );
+
+    if (player.attackTimer > 0) {
+
+        attackControl.textContent =
+            player.attackTimer.toFixed(1);
+
+    } else {
+
+        attackControl.textContent = "Attack";
+    }
+
+    if (player.isBlocking) {
+
+        blockControl.textContent = "Active";
+
+    } else if (player.blockCooldownTimer > 0) {
+
+        blockControl.textContent =
+            player.blockCooldownTimer.toFixed(1);
+
+    } else {
+
+        blockControl.textContent = "Block";
+    }
+
+    if (player.isSpecialAttacking) {
+
+        specialButton.textContent = "Prep";
+
+    } else if (player.specialCooldownPending) {
+
+        specialButton.textContent = "Wait";
+
+    } else if (player.specialCooldownTimer > 0) {
+
+        specialButton.textContent =
+            Math.ceil(player.specialCooldownTimer);
+
+    } else {
+
+        specialButton.textContent = "Special";
+    }
+}
 
 //examines the character's existing attack properties to determine its appearance
 function updateCharacterVisuals(character) {
@@ -549,20 +727,40 @@ function updateCharacterVisuals(character) {
 }
 
 //lauches projectile
-function launchProjectile(attacker, target, aimPosition = null) {
+function launchProjectile(
+    attacker,
+    target,
+    aimPosition = null,
+    options = {}
+) {
 
     //Prevent attacks after the game is over
     if (gameOver) return;
 
-    const color = attacker === player
-    ? 0xffff00
-    : 0xff8800;
+    //Establish local projectile properties
+    const radius =
+        options.radius ?? attacker.projectileRadius;
+
+    const damage =
+        options.damage ?? attacker.projectileDamage;
+
+    const speed =
+        options.speed ?? attacker.projectileSpeed;
+
+    //Allow custom projectile colors
+    const color = options.color ?? (
+    attacker === player
+        ? 0xffff00
+        : 0xff8800
+);
 
     //Use the configurable radius
     const projectile = createProjectile(
         color,
-        attacker.projectileRadius
+        radius
     );
+
+    projectile.radius = radius;
 
     projectile.radius = attacker.projectileRadius;
 
@@ -572,7 +770,7 @@ function launchProjectile(attacker, target, aimPosition = null) {
     projectile.target = target;
 
     //Use configurable damage
-    projectile.damage = attacker.projectileDamage;
+    projectile.damage = damage;
 
     //Use the stored position
     const destination = aimPosition !== null
@@ -586,7 +784,7 @@ function launchProjectile(attacker, target, aimPosition = null) {
     projectile.velocity = destination
         .sub(projectile.position)
         .normalize()
-        .multiplyScalar(attacker.projectileSpeed);
+        .multiplyScalar(speed);
 
     scene.add(projectile);
 
@@ -638,6 +836,22 @@ function launchPredictiveAttack(attacker, target) {
         attacker,
         target,
         aimPosition
+    );
+}
+
+//Special attack execution and recovery
+function launchSpecialAttack(attacker, target) {
+
+    launchProjectile(
+        attacker,
+        target,
+        null,
+        {
+            radius: attacker.specialRadius,
+            damage: attacker.specialDamage,
+            speed: attacker.specialSpeed,
+            color: 0xff3333
+        }
     );
 }
 
@@ -889,6 +1103,8 @@ function endGame(message) {
 
     gameOver = true;
 
+    updateControls();
+
     document.getElementById("resultText")
         .textContent = message;
 
@@ -1013,9 +1229,36 @@ document.getElementById("attack")
     .addEventListener("pointerdown", (event) => {
 
         event.preventDefault();
-        startAttack(player, opponent);
+            startAttack(player, opponent, "direct");
 
     });
+
+
+const specialButton =
+    document.getElementById("special");
+
+const attackControl =
+    document.getElementById("attack");
+
+const blockControl =
+    document.getElementById("block");
+
+
+specialButton.addEventListener(
+    "pointerdown",
+    (event) => {
+
+        event.preventDefault();
+
+        startAttack(
+            player,
+            opponent,
+            "special"
+        );
+    }
+);
+
+
 
 const blockButton = document.getElementById("block");
 
@@ -1078,6 +1321,10 @@ renderer.setAnimationLoop((time) => {
 	
 	updateAttack(player, delta);
 	updateAttack(opponent, delta);
+
+    //Update the cooldown every frame
+    updateSpecialCooldown(player, delta);
+    updateSpecialCooldown(opponent, delta);
 
     updateBarrage(player, delta);
     updateBarrage(opponent, delta);
@@ -1158,6 +1405,8 @@ renderer.setAnimationLoop((time) => {
 
 	updateCharacterVisuals(player);
 	updateCharacterVisuals(opponent);
+
+    updateControls();
 
 	renderer.render(scene, camera);
 
