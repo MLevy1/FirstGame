@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Game 0.06</title>
+	<title>Game 0.07</title>
 	<style>
 		body {
 			margin: 0;
@@ -105,6 +105,25 @@
             border-color: #ff6666;
         }
 
+        #aiDebug {
+            position: fixed;
+            top: 60px;
+            left: 20px;
+            padding: 10px;
+
+            background: #111111cc;
+            color: white;
+
+            font: 12px monospace;
+            line-height: 1.5;
+            white-space: pre-line;
+
+            border-radius: 8px;
+            pointer-events: none;
+
+            z-index: 15;
+        }
+
     </style>
 </head>
 <body>
@@ -115,6 +134,9 @@
 	<button id="block">Block</button>
 	<div id="playerHealth">Player: 100</div>
 	<div id="opponentHealth">Opponent: 100</div>
+
+    <div id="aiDebug"></div>
+
 	<div id="result" hidden>
 		<h1 id="resultText"></h1>
 		<button id="restart">Play Again</button>
@@ -169,7 +191,7 @@ function createCharacter(color) {
 	character.attackStartup = 0.5;
 
     //Create default projectile properties
-    character.projectileSpeed = 9;
+    character.projectileSpeed = 12;
     character.projectileRadius = 0.15;
     character.projectileDamage = 10;
 
@@ -288,9 +310,37 @@ opponent.position.set(0, 0, -5);
 
 scene.add(opponent);
 
-opponent.attackRecovery = 2;
+opponent.attackRecovery = 0.8;
 opponent.defenseRange = 3;
 opponent.defenseChance = 0.5;
+
+//Establish evasion properties
+opponent.dodgeChance = 0.75;
+opponent.dodgeReactionTime = 0.6;
+opponent.dodgeMargin = 0.25;
+
+//Establish defensive decision properties
+opponent.emergencyBlockChance = 0.85;
+opponent.normalBlockChance = 0.25;
+opponent.blockReactionTime = 0.30;
+
+opponent.dodgeTargetX = null;
+
+//Establish movement behavior properties
+opponent.movementState = "idle";
+opponent.movementTimer = 0;
+opponent.movementTargetX = 0;
+
+opponent.idleChance = 0.45;
+
+opponent.minimumIdleTime = 0.5;
+opponent.maximumIdleTime = 1.5;
+
+opponent.minimumMoveDistance = 1.5;
+opponent.maximumMoveDistance = 4;
+
+
+
 
 //Define the opponent's attack library
 opponent.availableAttacks = [
@@ -306,6 +356,27 @@ opponent.availableAttacks = [
 opponent.lastAttackType = null;
 
 opponent.specialChance = 0.20;
+
+//Establish counterattack properties
+opponent.counterChance = 0.75;
+opponent.counterEvaluated = false;
+
+//Establish diagnostic properties
+opponent.lastDecision = "None";
+
+opponent.counterCount = 0;
+
+opponent.openingCount = 0;
+opponent.blockedOpeningCount = 0;
+opponent.declinedCounterCount = 0;
+
+opponent.openingActive = false;
+opponent.blockedOpeningRecorded = false;
+
+opponent.dodgeCount = 0;
+opponent.blockCount = 0;
+opponent.normalAttackCount = 0;
+
 
 //Create block initiation function
 function startBlock(character) {
@@ -350,6 +421,347 @@ function updateBlock(character, delta) {
     }
 }
 
+//Create the threat analysis function
+function getIncomingThreats(character) {
+
+    const threats = [];
+
+    for (const projectile of projectiles) {
+
+        if (projectile.target !== character) continue;
+
+        if (Math.abs(projectile.velocity.z) < 0.001) {
+            continue;
+        }
+
+        const dz =
+            character.position.z -
+            projectile.position.z;
+
+        const timeToImpact =
+            dz / projectile.velocity.z;
+
+        if (timeToImpact <= 0) continue;
+
+        const impactX =
+            projectile.position.x +
+            projectile.velocity.x * timeToImpact;
+
+        const hitRadius =
+            0.35 + projectile.radius;
+
+        const difference = Math.abs(
+            impactX - character.position.x
+        );
+
+        threats.push({
+
+            type: "projectile",
+
+            projectile: projectile,
+
+            timeToImpact: timeToImpact,
+
+            impactX: impactX,
+
+            hitRadius: hitRadius,
+
+            damage: projectile.damage,
+
+            threatensCurrentPosition:
+                difference <= hitRadius
+
+        });
+    }
+
+    const attacker =
+        character === player
+            ? opponent
+            : player;
+
+    if (
+        attacker.isAreaAttacking &&
+        attacker.areaTarget === character
+    ) {
+
+        threats.push({
+
+            type: "area",
+
+            projectile: attacker.areaProjectile,
+
+            timeToImpact: attacker.areaTimer,
+
+            impactX: attacker.areaPosition.x,
+
+            hitRadius: attacker.areaRadius,
+
+            damage: attacker.areaDamage,
+
+            threatensCurrentPosition:
+                Math.abs(
+                    character.position.x -
+                    attacker.areaPosition.x
+                ) <= attacker.areaRadius
+
+        });
+    }
+
+
+    threats.sort(
+        (a, b) => a.timeToImpact - b.timeToImpact
+    );
+
+    return threats;
+}
+
+//Create the movement decision function
+function chooseOpponentMovement() {
+
+    if (Math.random() < opponent.idleChance) {
+
+        opponent.movementState = "idle";
+
+        opponent.movementTimer =
+            opponent.minimumIdleTime +
+            Math.random() * (
+                opponent.maximumIdleTime -
+                opponent.minimumIdleTime
+            );
+
+        return;
+    }
+
+    opponent.movementState = "reposition";
+
+    let direction =
+        Math.random() < 0.5 ? -1 : 1;
+
+    if (opponent.position.x > 3) {
+        direction = -1;
+    }
+
+    if (opponent.position.x < -3) {
+        direction = 1;
+    }
+
+    const distance =
+        opponent.minimumMoveDistance +
+        Math.random() * (
+            opponent.maximumMoveDistance -
+            opponent.minimumMoveDistance
+        );
+
+    opponent.movementTargetX =
+        THREE.MathUtils.clamp(
+            opponent.position.x +
+            direction * distance,
+            -5,
+            5
+        );
+}
+
+//Create the movement update function
+function updateOpponentMovement(delta) {
+
+    opponent.velocityX = 0;
+
+    if (gameOver) return;
+
+    if (
+        opponent.pendingTarget !== null ||
+        opponent.recoveryTimer > 0 ||
+        opponent.isBlocking ||
+        opponent.isBarraging ||
+        opponent.isAreaAttacking
+    ) return;
+
+    if (opponent.movementState === "idle") {
+
+        opponent.movementTimer -= delta;
+
+        if (opponent.movementTimer <= 0) {
+
+            chooseOpponentMovement();
+        }
+
+        return;
+    }
+
+    if (opponent.movementState === "reposition") {
+
+        const difference =
+            opponent.movementTargetX -
+            opponent.position.x;
+
+        if (Math.abs(difference) <= 0.05) {
+
+            chooseOpponentMovement();
+
+            return;
+        }
+
+        moveCharacter(
+            opponent,
+            Math.sign(difference),
+            Math.min(
+                delta,
+                Math.abs(difference) / 4
+            )
+        );
+    }
+}
+
+
+// Create the evasion decision function
+function updateOpponentEvasion(delta) {
+
+    if (gameOver) return false;
+
+    if (
+        opponent.pendingTarget !== null ||
+        opponent.recoveryTimer > 0 ||
+        opponent.isBlocking ||
+        opponent.isBarraging ||
+        opponent.isAreaAttacking
+    ) {
+
+        opponent.dodgeTargetX = null;
+
+        return false;
+    }
+
+    if (opponent.dodgeTargetX !== null) {
+
+        const difference =
+            opponent.dodgeTargetX -
+            opponent.position.x;
+
+        if (Math.abs(difference) <= 0.05) {
+
+            opponent.dodgeTargetX = null;
+
+            return false;
+        }
+
+        moveCharacter(
+            opponent,
+            Math.sign(difference),
+            Math.min(delta, Math.abs(difference) / 4)
+        );
+
+        return true;
+    }
+
+    const threats = getIncomingThreats(opponent);
+
+    for (const threat of threats) {
+
+        if (
+            threat.timeToImpact >
+            opponent.dodgeReactionTime
+        ) continue;
+
+        if (!threat.threatensCurrentPosition) {
+            continue;
+        }
+
+        if (threat.projectile.dodgeEvaluated) {
+            continue;
+        }
+
+        threat.projectile.dodgeEvaluated = true;
+
+        if (Math.random() >= opponent.dodgeChance) {
+            continue;
+        }
+
+        const safeDistance =
+            threat.hitRadius +
+            opponent.dodgeMargin;
+
+        const leftPosition =
+            threat.impactX - safeDistance;
+
+        const rightPosition =
+            threat.impactX + safeDistance;
+
+        const maximumTravel =
+            Math.max(0, threat.timeToImpact - 0.1) * 4;
+
+        const choices = [
+            leftPosition,
+            rightPosition
+        ].filter(x =>
+
+            x >= -5 &&
+            x <= 5 &&
+            Math.abs(x - opponent.position.x)
+                <= maximumTravel
+        );
+
+        if (choices.length === 0) continue;
+
+        choices.sort((a, b) =>
+            Math.abs(a - opponent.position.x) -
+            Math.abs(b - opponent.position.x)
+        );
+
+        opponent.dodgeTargetX = choices[0];
+
+        opponent.lastDecision = "DODGE";
+        opponent.dodgeCount++;
+
+        moveCharacter(
+            opponent,
+            Math.sign(
+                opponent.dodgeTargetX -
+                opponent.position.x
+            ),
+            Math.min(
+                delta,
+                Math.abs(
+                    opponent.dodgeTargetX -
+                    opponent.position.x
+                ) / 4
+            )
+        );
+
+        return true;
+    }
+
+    return false;
+}
+
+//Create an escape analysis function
+function canEscapeThreat(character, threat) {
+
+    const safeDistance =
+        threat.hitRadius +
+        character.dodgeMargin;
+
+    const maximumTravel =
+        Math.max(
+            0,
+            threat.timeToImpact - 0.1
+        ) * 4;
+
+    const escapePositions = [
+        threat.impactX - safeDistance,
+        threat.impactX + safeDistance
+    ];
+
+    return escapePositions.some(x =>
+
+        x >= -5 &&
+        x <= 5 &&
+        Math.abs(x - character.position.x)
+            <= maximumTravel
+    );
+}
+
+
+
 //Defensive ai
 function updateOpponentDefense() {
 
@@ -361,35 +773,42 @@ function updateOpponentDefense() {
     if (opponent.blockCooldownTimer > 0) return;
     if (opponent.isAreaAttacking) return;
 
-    for (const projectile of projectiles) {
+    const threats = getIncomingThreats(opponent);
 
-        if (projectile.target !== opponent) continue;
-        if (projectile.defenseEvaluated) continue;
+    for (const threat of threats) {
 
-        const dz = opponent.position.z -
-            projectile.position.z;
+        if (!threat.threatensCurrentPosition) {
+            continue;
+        }
 
-        const timeToImpact = dz / projectile.velocity.z;
+        if (
+            threat.timeToImpact >
+            opponent.blockReactionTime
+        ) continue;
 
-        if (timeToImpact <= 0) continue;
+        if (threat.projectile.defenseEvaluated) {
+            continue;
+        }
 
-        const distance = Math.abs(dz);
+        threat.projectile.defenseEvaluated = true;
 
-        if (distance > opponent.defenseRange) continue;
+        const canEscape =
+            canEscapeThreat(opponent, threat);
 
-        const impactX = projectile.position.x +
-            projectile.velocity.x * timeToImpact;
+        const blockChance = canEscape
+            ? opponent.normalBlockChance
+            : opponent.emergencyBlockChance;
 
-        const difference = Math.abs(
-            impactX - opponent.position.x
-        );
+        if (Math.random() < blockChance) {
 
-        if (difference > 0.35 + projectile.radius) continue;
+            opponent.lastDecision = "BLOCK";
+            opponent.blockCount++;
 
-        projectile.defenseEvaluated = true;
+            opponent.lastDecision = "BLOCK";
+            opponent.blockCount++;
 
-        if (Math.random() < opponent.defenseChance) {
             startBlock(opponent);
+
             return;
         }
     }
@@ -440,8 +859,148 @@ function startAttack(
     attacker.isSpecialAttacking
         ? attacker.specialStartup
         : attacker.attackStartup;
+    }
+
+
+function getCharacterCommitment(character) {
+
+    if (character.pendingTarget !== null) {
+
+        let remainingReleaseTime = 0;
+
+        if (character.attackType === "barrage") {
+            remainingReleaseTime = 0.5;
+        }
+
+        if (character.attackType === "sweep") {
+            remainingReleaseTime = 1.4;
+        }
+
+        if (character.attackType === "area") {
+            remainingReleaseTime =
+                character.areaDuration;
+        }
+
+        const recovery =
+            character.isSpecialAttacking
+                ? character.specialRecovery
+                : character.attackRecovery;
+
+        return character.startupTimer +
+            remainingReleaseTime +
+            recovery;
+    }
+
+    if (character.isBarraging) {
+
+        return Math.max(0, character.barrageTimer) +
+            Math.max(
+                0,
+                character.barrageRemaining - 1
+            ) * character.barrageInterval +
+            character.attackRecovery;
+    }
+
+    if (character.isAreaAttacking) {
+
+        return character.areaTimer +
+            character.attackRecovery;
+    }
+
+    if (character.isBlocking) {
+
+        return character.blockRecovery;
+    }
+
+    return Math.max(0, character.recoveryTimer);
 }
 
+//Determine whether the NPC can exploit an opening
+
+function canOpponentPunishPlayer() {
+
+    if (player.isBlocking) return false;
+
+    const commitment =
+        getCharacterCommitment(player);
+
+    const distance =
+        opponent.position.distanceTo(
+            player.position
+        );
+
+    const travelTime =
+        distance / opponent.projectileSpeed;
+
+    const totalAttackTime =
+        opponent.attackStartup + travelTime;
+
+    return commitment >= totalAttackTime + 0.1;
+}
+
+//Create the counterattack decision function
+function tryOpponentCounterattack() {
+
+    const opportunity =
+        canOpponentPunishPlayer();
+
+    if (!opportunity) {
+
+        opponent.counterEvaluated = false;
+        opponent.openingActive = false;
+        opponent.blockedOpeningRecorded = false;
+
+        return false;
+    }
+
+    if (!opponent.openingActive) {
+
+        opponent.openingCount++;
+        opponent.openingActive = true;
+    }
+
+    if (gameOver) return false;
+    if (opponent.counterEvaluated) return false;
+
+    const unavailable =
+        opponent.pendingTarget !== null ||
+        opponent.recoveryTimer > 0 ||
+        opponent.attackTimer > 0 ||
+        opponent.isBlocking ||
+        opponent.isBarraging ||
+        opponent.isAreaAttacking;
+
+    if (unavailable) {
+
+        if (!opponent.blockedOpeningRecorded) {
+
+            opponent.blockedOpeningCount++;
+            opponent.blockedOpeningRecorded = true;
+        }
+
+        return false;
+    }
+
+    opponent.counterEvaluated = true;
+
+    if (Math.random() >= opponent.counterChance) {
+
+        opponent.declinedCounterCount++;
+
+        return false;
+    }
+
+    opponent.lastDecision = "COUNTERATTACK";
+    opponent.counterCount++;
+
+    startAttack(
+        opponent,
+        player,
+        "direct"
+    );
+
+    return true;
+}
 
 function chooseOpponentAttack() {
 
@@ -477,6 +1036,7 @@ function chooseOpponentAttack() {
 
     return attackType;
 }
+
 
 function releaseAttack(character) {
 
@@ -610,6 +1170,96 @@ function getAttackColor(character) {
             return 0xff8800;
     }
 }
+
+function updateAIDebug() {
+
+    let state = "Ready";
+
+    if (opponent.isBlocking) {
+
+        state = "Blocking";
+
+    } else if (opponent.pendingTarget !== null) {
+
+        state = "Attack startup";
+
+    } else if (opponent.isBarraging) {
+
+        state = "Barrage";
+
+    } else if (opponent.isAreaAttacking) {
+
+        state = "Area attack";
+
+    } else if (opponent.recoveryTimer > 0) {
+
+        state = "Recovery";
+
+    } else if (opponent.dodgeTargetX !== null) {
+
+        state = "Evading";
+
+    } else {
+
+        state = opponent.movementState;
+    }
+
+    const commitment =
+        getCharacterCommitment(player);
+
+    const arrival =
+        opponent.attackStartup +
+        opponent.position.distanceTo(
+            player.position
+        ) / opponent.projectileSpeed;
+
+    const threats =
+        getIncomingThreats(opponent);
+
+    document.getElementById("aiDebug").textContent =
+
+        "NPC DEBUG\n" +
+
+        "State: " + state + "\n" +
+
+        "Last decision: " +
+        opponent.lastDecision + "\n" +
+
+        "Player commitment: " +
+        commitment.toFixed(2) + "s\n" +
+
+        "Attack arrival: " +
+        arrival.toFixed(2) + "s\n" +
+
+        "Opening: " +
+        (canOpponentPunishPlayer() ? "YES" : "NO") +
+        "\n" +
+
+        "Incoming threats: " +
+        threats.length + "\n\n" +
+
+        "Counterattacks: " +
+        opponent.counterCount + "\n" +
+
+        "Openings: " +
+        opponent.openingCount + "\n" +
+
+        "NPC busy: " +
+        opponent.blockedOpeningCount + "\n" +
+
+        "Declined: " +
+        opponent.declinedCounterCount + "\n" +
+
+        "Dodges: " +
+        opponent.dodgeCount + "\n" +
+
+        "Blocks: " +
+        opponent.blockCount + "\n" +
+
+        "Normal attacks: " +
+        opponent.normalAttackCount;
+}
+
 
 //Create the control update function
 
@@ -762,8 +1412,6 @@ function launchProjectile(
 
     projectile.radius = radius;
 
-    projectile.radius = attacker.projectileRadius;
-
     projectile.position.copy(attacker.position);
     projectile.position.y = 1.2;
 
@@ -819,18 +1467,25 @@ function launchPredictiveAttack(attacker, target) {
 
     const aimPosition = target.position.clone();
 
-    const distance = Math.abs(
-        target.position.z - attacker.position.z
-    );
+    let travelTime =
+        attacker.position.distanceTo(
+            target.position
+        ) / attacker.projectileSpeed;
 
-    const travelTime =
-        distance / attacker.projectileSpeed;
+    for (let i = 0; i < 5; i++) {
 
-    aimPosition.x += target.velocityX * travelTime;
+        aimPosition.x = THREE.MathUtils.clamp(
+            target.position.x +
+            target.velocityX * travelTime,
+            -5,
+            5
+        );
 
-    aimPosition.x = THREE.MathUtils.clamp(
-        aimPosition.x, -5, 5
-    );
+        travelTime =
+            attacker.position.distanceTo(
+                aimPosition
+            ) / attacker.projectileSpeed;
+    }
 
     launchProjectile(
         attacker,
@@ -950,6 +1605,9 @@ function updateBarrage(character, delta) {
 function startAreaAttack(attacker, target) {
 
     attacker.isAreaAttacking = true;
+
+    attacker.areaDodgeEvaluated = false;
+    attacker.areaDefenseEvaluated = false;
 
     attacker.areaTarget = target;
 
@@ -1204,8 +1862,6 @@ resizeGame();
 
 let direction = 0;
 
-let opponentDirection = 1;
-
 let opponentAttackTimer = 0;
 
 function bindMovement(id, value) {
@@ -1229,7 +1885,7 @@ document.getElementById("attack")
     .addEventListener("pointerdown", (event) => {
 
         event.preventDefault();
-            startAttack(player, opponent, "direct");
+            startAttack(player, opponent, "predictive");
 
     });
 
@@ -1335,21 +1991,29 @@ renderer.setAnimationLoop((time) => {
 	updateBlock(player, delta);
 	updateBlock(opponent, delta);
 
-	updateOpponentDefense();
+    //Integrate evasion into the animation loop
 
-   moveCharacter(player, direction, delta);
+    //Update player movement
+    moveCharacter(player, direction, delta);
 
-	moveCharacter(opponent, opponentDirection, delta);
+    //Integrate NPC evasion
+    const opponentDodging =
+        updateOpponentEvasion(delta);
 
-	if (opponent.position.x >= 5) {
-   	opponentDirection = -1;
-	}
+    if (!opponentDodging) {
 
-	if (opponent.position.x <= -5) {
-   	opponentDirection = 1;
-	}
+        updateOpponentDefense();
+
+        updateOpponentMovement(delta);
+
+    } else {
+
+        opponent.movementState = "idle";
+        opponent.movementTimer = 0.5;
+    }
 
     if (
+        !opponentDodging &&
         opponent.pendingTarget === null &&
         !opponent.isBarraging &&
         !opponent.isAreaAttacking &&
@@ -1358,16 +2022,32 @@ renderer.setAnimationLoop((time) => {
     ) {
         opponentAttackTimer += delta;
     }
+
 	//###OPPONENT ATTACK###
-    if (opponentAttackTimer >= 1.5) {
+    if (
+        !opponentDodging &&
+        tryOpponentCounterattack()
+    ) {
+
+        opponentAttackTimer = 0;
+
+    } else if (
+        !opponentDodging &&
+        opponentAttackTimer >= 1.5
+    ) {
 
         const attackType = chooseOpponentAttack();
 
         startAttack(opponent, player, attackType);
 
+        opponent.lastDecision =
+            "NORMAL: " + attackType;
+
+        opponent.normalAttackCount++;
+
         opponentAttackTimer = 0;
     }
-    
+        
 	for (let i = projectiles.length - 1; i >= 0; i--) {
 
 		const projectile = projectiles[i];
@@ -1407,6 +2087,8 @@ renderer.setAnimationLoop((time) => {
 	updateCharacterVisuals(opponent);
 
     updateControls();
+
+    updateAIDebug();
 
 	renderer.render(scene, camera);
 
