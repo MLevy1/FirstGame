@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
-	<title>Game 0.09 — Animation Test 3</title>
+	<title>Game 0.09 — Arena Layout Test 1</title>
 	<style>
 		body {
 			margin: 0;
@@ -204,6 +204,49 @@
             #assetStatus { margin-top: 5px; }
             .asset-label { margin-top: 5px; }
         }
+        /* Responsive arena presentation; gameplay coordinates remain unchanged. */
+        html { background: #808080; overflow: hidden; }
+        body { position: relative; width: var(--game-width, 100vw); height: var(--game-height, 100dvh); background: #808080; }
+        body > canvas { position: absolute; top: 0; left: 0; }
+        body > :is(#left, #right, #attack, #special, .fighter-hud, #result, #selection) { position: absolute; }
+        body {
+            --edge: 10px;
+            --control-gap: 8px;
+            --control-size: clamp(48px, calc((var(--game-width, 100vw) - 48px) / 4), 75px);
+        }
+        body > :is(#left, #right, #attack, #special) {
+            bottom: 12px; width: var(--control-size); height: var(--control-size);
+            box-sizing: border-box; padding: 3px;
+        }
+        body > #left { left: var(--edge); }
+        body > #right { left: calc(var(--edge) + var(--control-size) + var(--control-gap)); }
+        body > #attack { right: var(--edge); font-size: clamp(12px, 3.5vw, 16px); }
+        body > #special { right: calc(var(--edge) + var(--control-size) + var(--control-gap)); font-size: clamp(12px, 3.5vw, 16px); line-height: 1.2; }
+        .fighter-hud {
+            top: 10px; width: min(calc((var(--game-width, 100vw) - 30px) / 2), 260px);
+            font-size: clamp(11px, 3.1vw, 13px);
+        }
+        #playerHUD { left: var(--edge); }
+        #opponentHUD { right: var(--edge); }
+        .hud-identity { display: flex; flex-direction: column; gap: 2px; margin-bottom: 2px; }
+        .hud-role { font-size: 10px; letter-spacing: .04em; opacity: .85; }
+        .hud-name { font-size: 1.08em; line-height: 1.15; overflow-wrap: anywhere; }
+        .hud-label { margin: 2px 0; }
+        .hud-label span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .meter { height: 9px; }
+        .meter.energy, .meter.special-meter { height: 6px; }
+        body.side-hud {
+            --control-gap: 6px;
+            --control-size: calc((var(--side-width) - var(--control-gap)) / 2);
+        }
+        body.side-hud .fighter-hud { width: var(--side-width); font-size: 11px; }
+        body.side-hud .hud-name { font-size: 13px; }
+        body.side-hud > :is(#left, #right, #attack, #special) {
+            bottom: 10px; height: clamp(52px, 18vh, 68px);
+            border-radius: 10px;
+        }
+        body.side-hud > :is(#attack, #special) { font-size: 12px; }
+        body.side-hud > :is(#left, #right) { font-size: 25px; }
     </style>
     <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
@@ -240,7 +283,8 @@
 	<button id="attack">Attack</button>
     <button id="special">Special</button>
 	<div id="playerHUD" class="fighter-hud">
-        <div class="hud-label"><span id="playerName">Player</span><span id="playerHealth">100 / 100</span></div>
+        <div class="hud-identity"><span class="hud-role">Player</span><span id="playerName" class="hud-name">Player</span></div>
+        <div class="hud-label"><span>HP</span><span id="playerHealth">100 / 100</span></div>
         <div class="meter"><div id="playerHealthFill" class="meter-fill"></div></div>
         <div class="hud-label"><span>Energy</span><span id="playerEnergy">100%</span></div>
         <div id="playerEnergyMeter" class="meter energy full"><div id="playerEnergyFill" class="meter-fill"></div></div>
@@ -248,7 +292,8 @@
         <div class="meter special-meter"><div id="playerSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div></div>
     </div>
 	<div id="opponentHUD" class="fighter-hud">
-        <div class="hud-label"><span id="opponentName">Opponent</span><span id="opponentHealth">100 / 100</span></div>
+        <div class="hud-identity"><span class="hud-role">Opponent</span><span id="opponentName" class="hud-name">Opponent</span></div>
+        <div class="hud-label"><span>HP</span><span id="opponentHealth">100 / 100</span></div>
         <div class="meter"><div id="opponentHealthFill" class="meter-fill"></div></div>
         <div class="hud-label"><span>Energy</span><span id="opponentEnergy">100%</span></div>
         <div id="opponentEnergyMeter" class="meter energy full"><div id="opponentEnergyFill" class="meter-fill"></div></div>
@@ -2011,44 +2056,80 @@ function moveCharacter(character, direction, delta) {
     }
 }
 
-// Distant and near fighters have equal apparent scale. Maintain the full
-// 10 m movement lane and fit the arena into the available viewport.
-const camera = new THREE.OrthographicCamera(-5.9, 5.9, 7, -7, 0.1, 100);
+// Responsive orthographic presentation. Do not alter combat positions, speeds or hitboxes.
+const camera = new THREE.OrthographicCamera(-6, 6, 7, -7, 0.1, 100);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
-renderer.setSize(window.innerWidth, window.innerHeight);
+// Modest retina rendering cap, rather than the full 3x iPhone backing buffer.
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 document.body.appendChild(renderer.domElement);
 
-function cameraFraming(width, height) {
-    const aspect = Math.max(0.1, width / height);
-    const angle = (aspect >= 1.3 ? 24 : 32) * Math.PI / 180;
-    const halfWidthMin = 5.9; // x ±5 plus 0.9 m edge allowance
-    const verticalExtent = 5 * Math.sin(angle) + 0.8 * Math.cos(angle) + 0.5;
-    const safeFraction = Math.max(0.43, Math.min(0.9, (height - 225) / height));
-    const halfHeight = Math.max(halfWidthMin / aspect, verticalExtent / safeFraction);
-    return { angle, halfWidth: halfHeight * aspect, halfHeight };
+function cameraFraming(width, height, area, landscape) {
+    // Fit the full 12 m floor width plus small padding, and the visible floor
+    // depth / raised animations, using uniform world-to-screen scaling.
+    const usableWidth = Math.max(1, area.right - area.left);
+    const usableHeight = Math.max(1, area.bottom - area.top);
+    const widthScale = usableWidth / 12.2;
+    let angle, low, high, scale;
+    const minimumAngle = width / height >= 1.3 ? 24 : 30;
+    const preferredAngle = landscape ? 30 : width / height >= 1.3 ? 34 : 47;
+    for (let degrees = preferredAngle; degrees >= minimumAngle; degrees--) {
+        angle = degrees * Math.PI / 180;
+        low = -8 * Math.sin(angle) - 0.10;
+        high = Math.max(8 * Math.sin(angle), 5 * Math.sin(angle) + 2.1 * Math.cos(angle)) + 0.10;
+        scale = Math.min(widthScale, usableHeight / (high - low));
+        if (scale >= widthScale * 0.995 || degrees === minimumAngle) break;
+    }
+    const halfWidth = width / (2 * scale);
+    const halfHeight = height / (2 * scale);
+    const centerY = (area.top + area.bottom) / 2;
+    return {
+        angle, halfWidth, halfHeight,
+        targetY: (high + low) / (2 * Math.cos(angle)),
+        shiftY: (2 * centerY / height - 1) * halfHeight
+    };
 }
 
 function resizeGame() {
-    const width = Math.max(1, window.innerWidth);
-    const height = Math.max(1, window.innerHeight);
-    const frame = cameraFraming(width, height);
+    const viewport = window.visualViewport;
+    const useVisual = viewport && Math.abs(viewport.scale - 1) < 0.02;
+    const width = Math.max(1, Math.floor(useVisual ? viewport.width : window.innerWidth));
+    const height = Math.max(1, Math.floor(useVisual ? viewport.height : window.innerHeight));
+    // Reserve side columns on short or very wide screens; taller tablets keep the larger top/bottom layout.
+    const landscape = width >= 580 && width / height >= 1.3 && (height <= 520 || width / height >= 1.85);
+    const sideWidth = Math.max(100, Math.min(180, Math.round(width * 0.155)));
+    const body = document.body;
+    body.style.setProperty("--game-width", width + "px");
+    body.style.setProperty("--game-height", height + "px");
+    body.style.setProperty("--side-width", sideWidth + "px");
+    body.classList.toggle("side-hud", landscape);
+    const hudBottom = Math.max(...[...document.querySelectorAll(".fighter-hud")].map(el => el.getBoundingClientRect().bottom));
+    const controlsTop = Math.min(...["left", "right", "attack", "special"].map(id => document.getElementById(id).getBoundingClientRect().top));
+    const area = landscape
+        ? { left: sideWidth + 18, right: width - sideWidth - 18, top: 8, bottom: height - 8 }
+        : { left: 2, right: width - 2, top: Math.min(hudBottom + 8, height * 0.35), bottom: Math.max(controlsTop - 8, height * 0.65) };
+    const frame = cameraFraming(width, height, area, landscape);
     camera.left = -frame.halfWidth;
     camera.right = frame.halfWidth;
-    camera.top = frame.halfHeight;
-    camera.bottom = -frame.halfHeight;
-    // Aim midway between the fighters at half of the standard body height.
-    const targetY = 0.8, distance = 25;
-    camera.position.set(0, targetY + Math.sin(frame.angle) * distance, Math.cos(frame.angle) * distance);
-    camera.lookAt(0, targetY, 0);
+    camera.top = frame.halfHeight + frame.shiftY;
+    camera.bottom = -frame.halfHeight + frame.shiftY;
+    const distance = 25;
+    camera.position.set(0, frame.targetY + Math.sin(frame.angle) * distance, Math.cos(frame.angle) * distance);
+    camera.lookAt(0, frame.targetY, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     renderer.setSize(width, height);
 }
 
-window.addEventListener("resize", resizeGame);
-
+let resizePending = false;
+function queueResize() {
+    if (resizePending) return;
+    resizePending = true;
+    requestAnimationFrame(() => { resizePending = false; resizeGame(); });
+}
+window.addEventListener("resize", queueResize);
+window.visualViewport?.addEventListener("resize", queueResize);
 resizeGame();
 
 // Manual aim: the visible line marks the opponent's movement lane.
@@ -2197,6 +2278,7 @@ function beginMatch() {
     updateMatchNames();
     updateHUD();
     updateControls();
+    resizeGame();
     renderer.render(scene, camera);
 }
 function restartMatch(event) {
@@ -2221,7 +2303,7 @@ function disposeFighter(fighter) {
 function updateMatchNames() {
     for (const [role, fighter] of [["player", player], ["opponent", opponent]]) {
         document.getElementById(role + "Name").textContent =
-            (role === "player" ? "Player" : "Opponent") + " · " + fighter.fighterName;
+            fighter.fighterName;
         document.getElementById(role + "HealthFill").style.background =
             player.characterId === opponent.characterId ? (role === "player" ? "#6499ef" : "#ef6666") :
             "#" + fighter.baseColor.toString(16).padStart(6, "0");
