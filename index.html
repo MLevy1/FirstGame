@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
-	<title>Game 0.09 — Arena Layout Test 2</title>
+	<title>Game 0.09 — Collision Test 1</title>
 	<style>
 		body {
 			margin: 0;
@@ -222,50 +223,108 @@
         body > #right { left: calc(var(--edge) + var(--control-size) + var(--control-gap)); }
         body > #attack { right: var(--edge); font-size: clamp(12px, 3.5vw, 16px); }
         body > #special { right: calc(var(--edge) + var(--control-size) + var(--control-gap)); font-size: clamp(12px, 3.5vw, 16px); line-height: 1.2; }
+        /* One identity row and two meter rows. Meter text is printed directly
+           inside each bar, so no vertical space is reserved for separate labels. */
         .fighter-hud {
-            top: 10px; width: min(calc((var(--game-width, 100vw) - 30px) / 2), 260px);
-            font-size: clamp(11px, 3.1vw, 13px);
+            top: 7px; width: min(calc((var(--game-width, 100vw) - 26px) / 2), 260px);
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+            font-size: clamp(11px, 2.8vw, 13px);
         }
         #playerHUD { left: var(--edge); }
         #opponentHUD { right: var(--edge); }
-        .hud-identity { display: flex; flex-direction: column; gap: 2px; margin-bottom: 2px; }
-        .hud-role { font-size: 10px; letter-spacing: .04em; opacity: .85; }
-        .hud-name { font-size: 1.08em; line-height: 1.15; overflow-wrap: anywhere; }
-        .hud-label { margin: 2px 0; }
-        .hud-label span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .meter { height: 9px; }
-        .meter.energy, .meter.special-meter { height: 6px; }
-        /* On short / wide screens the UI is an overlay, not a reserved side column.
-           All meters stay readable in a shallow top strip. */
+        .hud-identity {
+            grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap;
+            gap: 0 5px; min-width: 0;
+        }
+        .hud-role { font-size: 10px; font-weight: 600; opacity: .85; white-space: nowrap; }
+        .hud-name { font-size: 1em; line-height: 1.15; overflow-wrap: anywhere; }
+        .fighter-hud .meter {
+            position: relative; box-sizing: border-box; height: 17px; min-width: 0;
+            border: 1px solid #d4d4d499; border-radius: 5px; background: #242424d9;
+        }
+        .fighter-hud .health-meter { grid-column: 1 / -1; height: 19px; }
+        .fighter-hud .meter-fill { position: absolute; inset: 0 auto 0 0; }
+        .fighter-hud .hud-label {
+            position: absolute; inset: 0; z-index: 1; display: flex; align-items: center;
+            justify-content: space-between; gap: 2px; padding: 0 4px; margin: 0;
+            background: #00000055; white-space: nowrap; font-size: 10px; line-height: 1;
+            font-variant-numeric: tabular-nums; color: white;
+            text-shadow: 0 1px 2px #000, 1px 0 1px #000, -1px 0 1px #000;
+        }
+        .hud-label-prefix { display: flex; align-items: center; gap: 2px; min-width: 0; }
+        .hud-short { display: none; }
+        .hud-boost { font-size: 9px; color: #ffe8a0; }
+        .fighter-hud .health-meter .hud-label { font-size: 11px; }
+        /* In phone landscape, all three meters fit in one horizontal row.
+           This reduces the HUD to two rows without reserving side margins. */
         body.compact-landscape {
             --edge: 8px; --control-gap: 7px;
             --control-size: clamp(60px, 10vw, 82px);
         }
         body.compact-landscape .fighter-hud {
             top: 5px; width: min(calc((var(--game-width) - 26px) / 2), 380px);
-            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-            column-gap: 7px; row-gap: 2px; font-size: 10px;
+            grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+            gap: 3px;
         }
-        body.compact-landscape .hud-identity {
-            grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 5px;
-            margin: 0;
-        }
-        body.compact-landscape .hud-name { font-size: 13px; line-height: 1.1; }
+        body.compact-landscape .fighter-hud .health-meter { grid-column: auto; height: 17px; }
+        body.compact-landscape .hud-name { font-size: 12px; }
         body.compact-landscape .hud-role { font-size: 9px; }
-        body.compact-landscape .hud-label { margin: 0; gap: 2px; }
-        body.compact-landscape .hud-label:nth-child(2) { grid-row:2; grid-column:1; }
-        body.compact-landscape .hud-label:nth-child(4) { grid-row:2; grid-column:2; }
-        body.compact-landscape .hud-label:nth-child(6) { grid-row:2; grid-column:3; }
-        body.compact-landscape .meter:nth-child(3) { grid-row:3; grid-column:1; }
-        body.compact-landscape .meter:nth-child(5) { grid-row:3; grid-column:2; }
-        body.compact-landscape .meter:nth-child(7) { grid-row:3; grid-column:3; }
-        body.compact-landscape .meter { height: 6px; }
+        @media (max-width: 420px) {
+            .fighter-hud { gap: 3px; }
+            .fighter-hud .hud-label { font-size: 9px; padding: 0 3px; }
+            .hud-full { display: none; }
+            .hud-short { display: inline; }
+            .hud-boost { font-size: 8px; }
+        }
+        @media (min-width: 421px) {
+            body.compact-landscape .hud-full { display: none; }
+            body.compact-landscape .hud-short { display: inline; }
+        }
         body.compact-landscape > :is(#left, #right, #attack, #special) {
             bottom: 6px; height: clamp(46px, 14vh, 60px);
             border-radius: 10px;
         }
         body.compact-landscape > :is(#attack, #special) { font-size: 12px; }
         body.compact-landscape > :is(#left, #right) { font-size: 25px; }
+        /* Optional camera laboratory: a compact overlay, absent from normal gameplay. */
+        #tuneToggle {
+            position: absolute; bottom: calc(var(--control-size) + 20px);
+            left: 50%; transform: translateX(-50%); width: auto; height: 36px;
+            padding: 0 13px; font: bold 12px Arial, sans-serif; border-radius: 8px;
+            background: #202833ed; border-color: #bac8d9; z-index: 21;
+            touch-action: manipulation; white-space: nowrap;
+        }
+        body.compact-landscape #tuneToggle { bottom: 6px; height: 32px; }
+        body.selecting #tuneToggle, body.selecting #tunePanel { display: none !important; }
+        body.tuning-open > :is(#left,#right,#special,#attack) { pointer-events: none; opacity: .6; }
+        #tunePanel {
+            position: absolute; z-index: 22; right: 8px; bottom: calc(var(--control-size) + 62px);
+            width: min(305px, calc(var(--game-width, 100vw) - 16px));
+            max-height: max(100px, calc(var(--game-height, 100dvh) - var(--control-size) - 82px));
+            box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+            padding: 12px; color: #f4f6fa; background: #17202aef;
+            border: 1px solid #69788b; border-radius: 12px;
+            font: 13px Arial, sans-serif; touch-action: pan-y;
+        }
+        body.compact-landscape #tunePanel { bottom: 44px; max-height: max(100px, calc(var(--game-height) - 52px)); }
+        #tunePanel * { touch-action: pan-y; }
+        #tunePanel .tune-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        #tunePanel h2 { margin: 0; font-size: 15px; }
+        #tunePanel .tune-note { margin: 5px 0 8px; color: #bbc9db; font-size: 11px; line-height: 1.3; }
+        #tunePanel .tune-row { display: block; margin: 6px 0; }
+        #tunePanel .tune-label { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+        #tunePanel output { font-variant-numeric: tabular-nums; color: #c6e2ff; white-space: nowrap; }
+        #tunePanel input[type=range] { display: block; width: 100%; margin: 2px 0 0; height: 25px; accent-color: #9ecaff; touch-action: none; }
+        #tunePanel input[type=checkbox] { accent-color: #9ecaff; touch-action: manipulation; }
+        #tunePanel .tune-check { display: flex; align-items: center; gap: 7px; margin: 7px 0; min-height: 28px; }
+        #tunePanel button {
+            position: static; width: auto; height: auto; min-height: 32px; padding: 6px 9px;
+            font: bold 12px Arial, sans-serif; border-radius: 6px; border-color: #748499;
+            background: #334356; touch-action: manipulation;
+        }
+        #tunePanel .tune-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
+        #tuneEffective { margin: 7px 0 0; color: #d2e2f6; font-size: 11px; line-height: 1.3; }
+        #tuneCopyStatus { margin: 5px 0 0; color: #c6e2ff; font-size: 11px; }
     </style>
     <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
@@ -273,7 +332,7 @@
     <main id="selection" aria-labelledby="selectionTitle">
         <div class="selection-panel">
             <h1 id="selectionTitle">Choose your fighters</h1>
-            <p>Arena Layout Test 2 · Choose an animated fighter for each side.</p>
+            <p>Collision Test 1 · Choose an animated fighter for each side.</p>
             <div class="selection-grid">
                 <section class="selection-role" aria-labelledby="playerChoiceTitle">
                     <h2 id="playerChoiceTitle">Your fighter</h2>
@@ -301,25 +360,97 @@
 	<button id="right">></button>
 	<button id="attack">Attack</button>
     <button id="special">Special</button>
-	<div id="playerHUD" class="fighter-hud">
+    <div id="playerHUD" class="fighter-hud">
         <div class="hud-identity"><span class="hud-role">Player</span><span id="playerName" class="hud-name">Player</span></div>
-        <div class="hud-label"><span>HP</span><span id="playerHealth">100 / 100</span></div>
-        <div class="meter"><div id="playerHealthFill" class="meter-fill"></div></div>
-        <div class="hud-label"><span>Energy</span><span id="playerEnergy">100%</span></div>
-        <div id="playerEnergyMeter" class="meter energy full"><div id="playerEnergyFill" class="meter-fill"></div></div>
-        <div class="hud-label"><span>Special</span><span id="playerSpecial">Ready</span></div>
-        <div class="meter special-meter"><div id="playerSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div></div>
+        <div class="meter health-meter">
+            <div id="playerHealthFill" class="meter-fill"></div>
+            <div class="hud-label"><span>HP</span><span id="playerHealth">100 / 100</span></div>
+        </div>
+        <div id="playerEnergyMeter" class="meter energy full">
+            <div id="playerEnergyFill" class="meter-fill"></div>
+            <div class="hud-label"><span class="hud-label-prefix"><span class="hud-full">Energy</span><span class="hud-short" aria-label="Energy">EN</span><span id="playerEnergyBoost" class="hud-boost" hidden title="Manual-aim energy recharge bonus">1.5×</span></span><span id="playerEnergy">100%</span></div>
+        </div>
+        <div class="meter special-meter">
+            <div id="playerSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div>
+            <div class="hud-label"><span><span class="hud-full">Special</span><span class="hud-short" aria-label="Special">SP</span></span><span id="playerSpecial">Ready</span></div>
+        </div>
     </div>
-	<div id="opponentHUD" class="fighter-hud">
+    <div id="opponentHUD" class="fighter-hud">
         <div class="hud-identity"><span class="hud-role">Opponent</span><span id="opponentName" class="hud-name">Opponent</span></div>
-        <div class="hud-label"><span>HP</span><span id="opponentHealth">100 / 100</span></div>
-        <div class="meter"><div id="opponentHealthFill" class="meter-fill"></div></div>
-        <div class="hud-label"><span>Energy</span><span id="opponentEnergy">100%</span></div>
-        <div id="opponentEnergyMeter" class="meter energy full"><div id="opponentEnergyFill" class="meter-fill"></div></div>
-        <div class="hud-label"><span>Special</span><span id="opponentSpecial">Ready</span></div>
-        <div class="meter special-meter"><div id="opponentSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div></div>
+        <div class="meter health-meter">
+            <div id="opponentHealthFill" class="meter-fill"></div>
+            <div class="hud-label"><span>HP</span><span id="opponentHealth">100 / 100</span></div>
+        </div>
+        <div id="opponentEnergyMeter" class="meter energy full">
+            <div id="opponentEnergyFill" class="meter-fill"></div>
+            <div class="hud-label"><span class="hud-label-prefix"><span class="hud-full">Energy</span><span class="hud-short" aria-label="Energy">EN</span></span><span id="opponentEnergy">100%</span></div>
+        </div>
+        <div class="meter special-meter">
+            <div id="opponentSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div>
+            <div class="hud-label"><span><span class="hud-full">Special</span><span class="hud-short" aria-label="Special">SP</span></span><span id="opponentSpecial">Ready</span></div>
+        </div>
     </div>
 
+    <button type="button" id="tuneToggle" aria-expanded="false" aria-controls="tunePanel">Tuning</button>
+    <aside id="tunePanel" hidden aria-label="Live camera tuning">
+        <div class="tune-top"><h2>Camera &amp; collision</h2><button id="tuneClose" type="button">Resume</button></div>
+        <p class="tune-note">Match paused. Camera and collision settings are saved separately by screen orientation.</p>
+        <label class="tune-row" for="tune-angle">
+            <span class="tune-label"><span>Camera angle</span><output id="value-angle"></output></span>
+            <input id="tune-angle" type="range" min="1" max="65" step="1" value="10">
+        </label>
+        <label class="tune-row" for="tune-divisor">
+            <span class="tune-label"><span>Target visible width</span><output id="value-divisor"></output></span>
+            <input id="tune-divisor" type="range" min="5" max="22" step="0.1" value="13">
+        </label>
+        <label class="tune-row" for="tune-zoom">
+            <span class="tune-label"><span>Zoom multiplier</span><output id="value-zoom"></output></span>
+            <input id="tune-zoom" type="range" min="0.5" max="2.5" step="0.05" value="1">
+        </label>
+        <label class="tune-row" for="tune-characterScale">
+            <span class="tune-label"><span>Character size</span><output id="value-characterScale"></output></span>
+            <input id="tune-characterScale" type="range" min="0.7" max="4.5" step="0.05" value="1.7">
+        </label>
+        <label class="tune-row" for="tune-clearance">
+            <span class="tune-label"><span>Animation headroom</span><output id="value-clearance"></output></span>
+            <input id="tune-clearance" type="range" min="1" max="2" step="0.05" value="1">
+        </label>
+        <label class="tune-row" for="tune-hudMargin">
+            <span class="tune-label"><span>HUD / control clearance</span><output id="value-hudMargin"></output></span>
+            <input id="tune-hudMargin" type="range" min="0" max="100" step="5" value="0">
+        </label>
+        <label class="tune-row" for="tune-sideMargin">
+            <span class="tune-label"><span>Side margins</span><output id="value-sideMargin"></output></span>
+            <input id="tune-sideMargin" type="range" min="0" max="20" step="1" value="0">
+        </label>
+        <label class="tune-row" for="tune-verticalOffset">
+            <span class="tune-label"><span>Vertical position</span><output id="value-verticalOffset"></output></span>
+            <input id="tune-verticalOffset" type="range" min="-30" max="30" step="1" value="0">
+        </label>
+        <label class="tune-check"><input id="tune-fit" type="checkbox" checked> Keep fighters in frame</label>
+        <p id="tuneEffective" aria-live="polite"></p>
+        <h2 style="border-top:1px solid #526175;padding-top:9px;margin-top:10px">Collision experiment</h2>
+        <label class="tune-row" for="tune-bodyFit">
+            <span class="tune-label"><span>Body hitbox size</span><output id="value-bodyFit"></output></span>
+            <input id="tune-bodyFit" type="range" min="0.2" max="1.2" step="0.05" value="0.75">
+        </label>
+        <label class="tune-row" for="tune-projectileSize">
+            <span class="tune-label"><span>Near projectile size</span><output id="value-projectileSize"></output></span>
+            <input id="tune-projectileSize" type="range" min="0.5" max="2" step="0.05" value="1">
+        </label>
+        <label class="tune-row" for="tune-farRatio">
+            <span class="tune-label"><span>Far projectile size</span><output id="value-farRatio"></output></span>
+            <input id="tune-farRatio" type="range" min="0.2" max="1" step="0.05" value="0.55">
+        </label>
+        <label class="tune-check"><input id="tune-collisionDebug" type="checkbox"> Show fighter hitboxes</label>
+        <p class="tune-note">Hitboxes are approximate body volumes, not individual limbs. Projectile size changes affect collision. This is a balance experiment.</p>
+        <div class="tune-actions">
+            <button id="tuneReset" type="button">Reset target layout</button>
+            <button id="tuneOriginal" type="button">Safe framing</button>
+            <button id="tuneCopy" type="button">Copy settings</button>
+        </div>
+        <p id="tuneCopyStatus" role="status"></p>
+    </aside>
 
 	<div id="result" hidden>
 		<h1 id="resultText"></h1>
@@ -355,8 +486,9 @@ const scene = new THREE.Scene();
 
 //Add a background
 scene.background = new THREE.Color(0x555555);
-// Neutral, two-sided arena lighting. Both fighters face opposite directions,
-// and a single strongly directional key left one side relatively dark.
+
+// Neutral, two-sided arena lighting. Both fighters face opposite directions, and a single strongly directional key left one side relatively dark.
+
 const CHARACTER_LIGHTING = {
     ambient: 1.5,
     hemisphere: 2.8,
@@ -364,14 +496,21 @@ const CHARACTER_LIGHTING = {
     opposingFill: 2.8,
     textureFill: 0.45
 };
+
 scene.add(new THREE.AmbientLight(0xffffff, CHARACTER_LIGHTING.ambient));
+
 scene.add(new THREE.HemisphereLight(0xf7f9ff, 0xc5c8d1, CHARACTER_LIGHTING.hemisphere));
+
 const keyLight = new THREE.DirectionalLight(0xffffff, CHARACTER_LIGHTING.key);
+
 keyLight.position.set(3, 5, 6); scene.add(keyLight);
+
 const fillLight = new THREE.DirectionalLight(0xffffff, CHARACTER_LIGHTING.opposingFill);
+
 fillLight.position.set(-3, 5, -6); scene.add(fillLight);
 
 //add a floor
+
 const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(80, 80),
     new THREE.MeshBasicMaterial({color: 0x555555})
@@ -381,13 +520,12 @@ floor.rotation.x = -Math.PI / 2;
 
 scene.add(floor);
 
-//add a grid
+// **** add grid ****
 const grid = new THREE.GridHelper(12, 12);
 
 grid.position.y = 0.01;
 
 scene.add(grid);
-
 
 // Character definitions: immutable templates, separate from match state.
 // Keep existing flat runtime properties so combat functions remain unchanged.
@@ -548,6 +686,43 @@ let loadingMatch = false;
 const localAssets = new Map();
 const glbLoader = new GLTFLoader();
 const fighterVisuals = new WeakMap();
+// Camera and experimental collision tuning; movement limits are unchanged.
+const TUNING_STORAGE_KEY = "family-fight-camera-tuning-v2";
+const portraitTarget = { angle:20, divisor:10.3, zoom:1, characterScale:3.75, clearance:1,
+    hudMargin:0, sideMargin:0, verticalOffset:-12, fit:false };
+const landscapeTarget = { angle:11, divisor:6, zoom:.5, characterScale:2.75, clearance:1.1,
+    hudMargin:0, sideMargin:0, verticalOffset:-14, fit:false };
+const TUNING_DEFAULTS = {portrait:portraitTarget, landscape:landscapeTarget, wide:landscapeTarget};
+function freshTuning() {
+    return Object.fromEntries(Object.entries(TUNING_DEFAULTS).map(([mode,p])=>[mode,{...p, bodyFit:.75, projectileSize:1, farRatio:.55, collisionDebug:false}]));
+}
+function boundedNumber(value, min, max, fallback) {
+    return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+}
+function loadTuning() {
+    const t = freshTuning();
+    try {
+        const saved = JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || "null");
+        for (const mode of ["landscape","wide","portrait"]) {
+            const profile = saved?.[mode];
+            if (!profile || typeof profile !== "object") continue;
+            for (const [key,min,max] of [["angle",1,65],["divisor",5,22],["zoom",.5,2.5],["characterScale",.7,4.5],["clearance",1,2],["hudMargin",0,100],["sideMargin",0,20],["verticalOffset",-30,30],["bodyFit",.2,1.2],["projectileSize",.5,2],["farRatio",.2,1]]) {
+                t[mode][key] = boundedNumber(profile[key], min, max, t[mode][key]);
+            }
+            if (typeof profile.fit === "boolean") t[mode].fit = profile.fit;
+            if (typeof profile.collisionDebug === "boolean") t[mode].collisionDebug = profile.collisionDebug;
+        }
+    } catch (_) {}
+    return t;
+}
+let cameraTuning = loadTuning();
+let tuningMode = "portrait";
+let tuningOpen = false;
+let lastTuningFrame = null;
+function currentTuning() { return cameraTuning[tuningMode]; }
+function saveTuning() {
+    try { localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify(cameraTuning)); } catch (_) {}
+}
 let matchAssets = new Map();
 
 function disposeResources(roots) {
@@ -744,7 +919,8 @@ function attachVisual(fighter, gltf) {
     offset.position.set(-center.x, -bounds.min.y, -center.z);
     offset.add(model); anchor.add(offset);
     // Test build uses a shared height to preserve the placeholder combat scale.
-    anchor.scale.setScalar((fighter.bodyHeight + fighter.headHeight) / size.y);
+    const baseScale = (fighter.bodyHeight + fighter.headHeight) / size.y;
+    anchor.scale.setScalar(baseScale * currentTuning().characterScale);
     anchor.rotation.y = fighter.controller === "human" ? Math.PI : 0;
     model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
     const clips = {};
@@ -755,7 +931,16 @@ function attachVisual(fighter, gltf) {
     for (const slot of ["idle","left","right","attack","special","death"]) {
         if (!clips[slot]) throw new Error(def.name + ": missing clip " + def.animation[slot]);
     }
-    const visual = { anchor, model, mixer: new THREE.AnimationMixer(model), clips,
+    const hands = {};
+    model.traverse(node => {
+        if (!node.isBone) return;
+        const name = node.name.toLowerCase();
+        for (const side of ["left","right"]) {
+            if (name.endsWith(side + "hand")) hands[side] = node;
+            if (name.endsWith(side + "handmiddle1")) hands[side + "Palm"] = node;
+        }
+    });
+    const visual = { anchor, model, baseScale, hands, mixer: new THREE.AnimationMixer(model), clips,
         config: def.animation, placeholders: [...fighter.children], action: null, state: null, oneShot: false, elapsed: 0, duration: 0 };
     fighterVisuals.set(fighter, visual);
     fighter.add(anchor);
@@ -1002,7 +1187,7 @@ function getIncomingThreats(character) {
 
         const dz =
             character.position.z -
-            projectile.position.z;
+            projectile.simPosition.z;
 
         const timeToImpact =
             dz / projectile.velocity.z;
@@ -1010,11 +1195,11 @@ function getIncomingThreats(character) {
         if (timeToImpact <= 0) continue;
 
         const impactX =
-            projectile.position.x +
+            projectile.simPosition.x +
             projectile.velocity.x * timeToImpact;
 
-        const hitRadius =
-            character.bodyWidth / 2 + projectile.radius;
+        const hitRadius = bodyCollisionRadii(character).x
+            + projectile.radius * projectileDepthScale(character.position.z);
 
         const difference = Math.abs(
             impactX - character.position.x
@@ -1522,7 +1707,7 @@ function updateHUD() {
         const specialFraction = character.specialCharge / character.specialProfile.maxCharge;
         document.getElementById(name + "Special").textContent = specialFraction >= 1 ? "Ready" : Math.floor(specialFraction * 100) + "%";
         document.getElementById(name + "SpecialFill").style.width = (specialFraction * 100) + "%";
-        if (name === "player") document.getElementById(name + "Energy").textContent += character.energyRechargeMultiplier > 1 ? " · 1.5x" : "";
+        if (name === "player") document.getElementById("playerEnergyBoost").hidden = character.energyRechargeMultiplier <= 1;
     }
 }
 
@@ -1607,6 +1792,64 @@ function updateCharacterVisuals(character) {
     }
 }
 
+// Sample the animated palm at the actual release pose. Uncalibrated clips
+// choose the hand reaching furthest toward the target; Right_hook is explicit.
+function releaseHandOffset(attacker, target) {
+    const visual = fighterVisuals.get(attacker);
+    if (!visual) return new THREE.Vector3(0, attacker.projectileLaunchHeight, 0);
+    attacker.updateMatrixWorld(true);
+    const scale = currentTuning().characterScale;
+    const forward = Math.sign(target.position.z - attacker.position.z);
+    const candidates = [];
+    for (const side of ["left","right"]) {
+        const hand = visual.hands[side];
+        if (!hand) continue;
+        const position = hand.getWorldPosition(new THREE.Vector3());
+        const palm = visual.hands[side+"Palm"];
+        if (palm) position.lerp(palm.getWorldPosition(new THREE.Vector3()), .55);
+        const offset = position.sub(attacker.position).divideScalar(scale);
+        if (Number.isFinite(offset.x+offset.y+offset.z)) candidates.push({side,offset,score:offset.z*forward + .15*offset.y});
+    }
+    if (!candidates.length) return new THREE.Vector3(0, attacker.projectileLaunchHeight, 0);
+    const rightHook = visual.state === "attack" && visual.config.attack === "Right_hook";
+    if (rightHook) {
+        const right = candidates.find(c=>c.side==="right");
+        if (right) return right.offset;
+    }
+    candidates.sort((a,b)=>b.score-a.score);
+    return candidates[0].offset;
+}
+
+// The near lane faces the camera at z=+5. Orthographic framing remains
+// stable, but the projectile has a configurable depth-dependent visual size.
+function projectileDepthScale(z) {
+    const profile = currentTuning();
+    const near = THREE.MathUtils.clamp((z + 5) / 10, 0, 1);
+    return profile.projectileSize * THREE.MathUtils.lerp(profile.farRatio, 1, near);
+}
+function bodyCollisionRadii(fighter) {
+    const p = currentTuning();
+    const factor = p.characterScale * p.bodyFit;
+    return {x:fighter.bodyWidth*.5*factor, z:fighter.bodyDepth*.5*factor,
+        height:(fighter.bodyHeight + fighter.headHeight)*p.characterScale};
+}
+
+// Keep the centre-to-centre timing; display the path from palm to torso.
+function syncProjectileVisual(projectile) {
+    const p = projectile.simPosition;
+    const t = THREE.MathUtils.clamp((p.z-projectile.launchZ)/(projectile.targetZ-projectile.launchZ || 1),0,1);
+    const scale = currentTuning().characterScale;
+    const offsetWeight = 1-t;
+    projectile.position.set(
+        p.x + projectile.releaseOffset.x*scale*offsetWeight,
+        scale*(projectile.releaseOffset.y*offsetWeight + projectile.impactHeight*t),
+        p.z + projectile.releaseOffset.z*scale*offsetWeight
+    );
+    const depthScale = projectileDepthScale(projectile.position.z);
+    projectile.scale.setScalar(depthScale);
+    projectile.renderRadius = projectile.radius * depthScale;
+}
+
 //lauches projectile
 function launchProjectile(
     attacker,
@@ -1646,8 +1889,12 @@ function launchProjectile(
 
     projectile.radius = radius;
 
-    projectile.position.copy(attacker.position);
-    projectile.position.y = attacker.projectileLaunchHeight;
+    projectile.simPosition = attacker.position.clone();
+    projectile.simPosition.y = attacker.projectileLaunchHeight;
+    projectile.launchZ = attacker.position.z;
+    projectile.targetZ = target.position.z;
+    projectile.impactHeight = target.projectileLaunchHeight;
+    projectile.releaseOffset = releaseHandOffset(attacker, target);
 
     projectile.target = target;
 
@@ -1664,10 +1911,11 @@ function launchProjectile(
     destination.y = attacker.projectileLaunchHeight;
 
     projectile.velocity = destination
-        .sub(projectile.position)
+        .sub(projectile.simPosition)
         .normalize()
         .multiplyScalar(speed);
 
+    syncProjectileVisual(projectile);
     scene.add(projectile);
 
     projectiles.push(projectile);
@@ -1971,24 +2219,34 @@ function updateAreaAttack(character, delta) {
     }
 }
 
-//checks if a charcter was hit
-function checkHit(projectile) {
-
-    const target = projectile.target;
-
-    const dx = Math.abs(
-        projectile.position.x - target.position.x
-    );
-
-    const dz = Math.abs(
-        projectile.position.z - target.position.z
-    );
-
-    //Adjust collision detection for different projectile sizes
-    return (
-        dx <= target.bodyWidth / 2 + projectile.radius &&
-        dz <= target.bodyDepth / 2 + projectile.radius
-    );
+// Swept intersection in an expanded upright elliptical body volume.
+// Test the *drawn* projectile path, not the separate timing coordinates.
+// This prevents a fast small projectile jumping through the target in one frame.
+function segmentHitsBody(from, to, target, radius) {
+    const body = bodyCollisionRadii(target);
+    const rx = body.x + radius, rz = body.z + radius;
+    const ax = (from.x-target.position.x)/rx, az = (from.z-target.position.z)/rz;
+    const bx = (to.x-from.x)/rx, bz = (to.z-from.z)/rz;
+    const aa = bx*bx+bz*bz, bb=2*(ax*bx+az*bz), cc=ax*ax+az*az-1;
+    let enter=0, exit=1;
+    if (aa < 1e-12) {
+        if (cc > 0) return false;
+    } else {
+        const disc=bb*bb-4*aa*cc;
+        if (disc < 0) return false;
+        enter=Math.max(enter,(-bb-Math.sqrt(disc))/(2*aa));
+        exit=Math.min(exit,(-bb+Math.sqrt(disc))/(2*aa));
+        if (enter>exit) return false;
+    }
+    const low=target.position.y-radius, high=target.position.y+body.height+radius;
+    const dy=to.y-from.y;
+    if (Math.abs(dy)<1e-9) return from.y>=low && from.y<=high;
+    const t0=(low-from.y)/dy, t1=(high-from.y)/dy;
+    return Math.max(enter, Math.min(t0,t1)) <= Math.min(exit, Math.max(t0,t1));
+}
+function checkHit(projectile, previousPosition, previousRadius) {
+    return segmentHitsBody(previousPosition, projectile.position, projectile.target,
+        Math.max(previousRadius, projectile.renderRadius));
 }
 
 // applies damage to a character
@@ -2049,6 +2307,25 @@ function removeProjectile(index) {
 
 //stores active projectiles
 const projectiles = [];
+const collisionDebugMeshes = [0x76dfff,0xff9a8a].map(color=>{
+    const volume = new THREE.CylinderGeometry(.5,.5,1,24,1,true);
+    const edges = new THREE.EdgesGeometry(volume, 8);
+    volume.dispose();
+    const mesh = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+        color, transparent:true, opacity:.85, depthTest:false, depthWrite:false
+    }));
+    mesh.visible=false; mesh.renderOrder=30; scene.add(mesh); return mesh;
+});
+function updateCollisionDebug() {
+    const enabled = currentTuning().collisionDebug && !selectionOpen;
+    for (const [i,fighter] of [player,opponent].entries()) {
+        const mesh=collisionDebugMeshes[i]; mesh.visible=enabled;
+        if (!enabled) continue;
+        const body=bodyCollisionRadii(fighter);
+        mesh.position.copy(fighter.position); mesh.position.y+=body.height*.5;
+        mesh.scale.set(body.x*2,body.height,body.z*2);
+    }
+}
 
 //initialzes game over indicator
 let gameOver = true; // paused until the selection screen starts a match
@@ -2085,31 +2362,37 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 document.body.appendChild(renderer.domElement);
 
 function cameraFraming(width, height, area, landscape) {
-    // Frame the fighters and their entire movement lanes, not the decorative
-    // floor perimeter. A shallower view makes upright characters more visible
-    // and reduces projected lane separation without changing combat space.
     const usableWidth = Math.max(1, area.right - area.left);
     const usableHeight = Math.max(1, area.bottom - area.top);
-    const widthScale = usableWidth / 11.8;
-    let angle, low, high, scale;
-    const wide = width / height >= 1.3;
-    const minimumAngle = landscape ? 12 : wide ? 16 : 30;
-    const preferredAngle = landscape ? 15 : wide ? 25 : 38;
-    for (let degrees = preferredAngle; degrees >= minimumAngle; degrees--) {
-        angle = degrees * Math.PI / 180;
-        // Both feet, standing heads and reasonable raised-animation allowance.
-        low = -5.2 * Math.sin(angle) - 0.10;
-        high = 5.2 * Math.sin(angle) + 2.15 * Math.cos(angle) + 0.10;
-        scale = Math.min(widthScale, usableHeight / (high - low));
-        if (scale >= widthScale * 0.995 || degrees === minimumAngle) break;
-    }
+    const mode = landscape ? "landscape" : width / height >= 1.3 ? "wide" : "portrait";
+    const p = cameraTuning[mode];
+    const angle = p.angle * Math.PI / 180;
+    const characterScale = p.characterScale;
+    const widthScale = usableWidth / p.divisor;
+
+    // The movement lane is still x = -5 .. +5, z = -5 / +5.
+    // Estimate the animation envelope conservatively as models grow.
+    const halfAnimationWidth = 0.9 * characterScale;
+    const halfAnimationDepth = 0.35 * characterScale;
+    const minWidth = 2 * (5 + halfAnimationWidth);
+    const low = -(5 + halfAnimationDepth) * Math.sin(angle) - .10 * characterScale;
+    const high = (5 + halfAnimationDepth) * Math.sin(angle)
+        + (2.15 * characterScale * p.clearance) * Math.cos(angle) + .10 * characterScale;
+    const desiredScale = widthScale * p.zoom;
+    const requestedCenter = (area.top + area.bottom) / 2
+        + usableHeight * p.verticalOffset / 100;
+    // Clamp vertical shifts to the free fitted area; with fit disabled the
+    // requested shift is intentionally unrestricted for visual experiments.
+    const verticalSpace = p.fit ? Math.max(1, 2 * Math.min(requestedCenter-area.top, area.bottom-requestedCenter)) : usableHeight;
+    const fitScale = Math.min(usableWidth / minWidth, verticalSpace / (high - low));
+    const scale = p.fit ? Math.min(desiredScale, fitScale) : desiredScale;
     const halfWidth = width / (2 * scale);
     const halfHeight = height / (2 * scale);
-    const centerY = (area.top + area.bottom) / 2;
     return {
-        angle, halfWidth, halfHeight,
+        angle, halfWidth, halfHeight, mode, scale,
+        capped: scale < desiredScale * .999,
         targetY: (high + low) / (2 * Math.cos(angle)),
-        shiftY: (2 * centerY / height - 1) * halfHeight
+        shiftY: (2 * requestedCenter / height - 1) * halfHeight
     };
 }
 
@@ -2125,7 +2408,14 @@ function resizeGame() {
     body.classList.toggle("compact-landscape", landscape);
     const hudBottom = Math.max(...[...document.querySelectorAll(".fighter-hud")].map(el => el.getBoundingClientRect().bottom));
     const controlsTop = Math.min(...["left", "right", "attack", "special"].map(id => document.getElementById(id).getBoundingClientRect().top));
-    const area = { left: 0, right: width, top: hudBottom + 4, bottom: Math.max(hudBottom + 5, controlsTop - 4) };
+    const mode = landscape ? "landscape" : width / height >= 1.3 ? "wide" : "portrait";
+    const changedMode = tuningMode !== mode;
+    tuningMode = mode;
+    const hudFraction = currentTuning().hudMargin / 100;
+    const side = width * currentTuning().sideMargin / 100;
+    const top = Math.min(height * .49, Math.max(0, (hudBottom + 4) * hudFraction));
+    const bottom = Math.max(top + 1, height - Math.max(0, height - controlsTop + 4) * hudFraction);
+    const area = { left: side, right: width - side, top, bottom };
     const frame = cameraFraming(width, height, area, landscape);
     camera.left = -frame.halfWidth;
     camera.right = frame.halfWidth;
@@ -2137,6 +2427,12 @@ function resizeGame() {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     renderer.setSize(width, height);
+    lastTuningFrame = frame;
+    if (changedMode) {
+        refreshPresentationScale();
+        syncTuningPanel();
+    }
+    updateTuningReadout();
 }
 
 let resizePending = false;
@@ -2168,21 +2464,22 @@ scene.add(aimMarker);
 let aimMarkerTimer = 0;
 
 renderer.domElement.addEventListener("pointerdown", event => {
-    if (gameOver || event.button !== 0) return;
+    if (gameOver || tuningOpen || event.button !== 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     camera.updateMatrixWorld();
     // Both lane endpoints have equal camera depth: screen X maps linearly to lane X.
-    const left = new THREE.Vector3(-5, opponent.manualAimHeight, opponent.position.z).project(camera);
-    const right = new THREE.Vector3(5, opponent.manualAimHeight, opponent.position.z).project(camera);
+    const left = new THREE.Vector3(-5, opponent.manualAimHeight * currentTuning().characterScale, opponent.position.z).project(camera);
+    const right = new THREE.Vector3(5, opponent.manualAimHeight * currentTuning().characterScale, opponent.position.z).project(camera);
     const px = event.clientX - rect.left;
     const py = event.clientY - rect.top;
     const leftPx = (left.x + 1) * rect.width / 2;
     const rightPx = (right.x + 1) * rect.width / 2;
     const laneY = (1 - left.y) * rect.height / 2;
     const foot = new THREE.Vector3(0, 0, opponent.position.z).project(camera);
-    const head = new THREE.Vector3(0, opponent.bodyHeight + opponent.headHeight, opponent.position.z).project(camera);
-    const tolerance = Math.max(32, Math.abs(foot.y - head.y) * rect.height / 4 + 16);
-    if (Math.abs(py - laneY) > tolerance || px < leftPx - 16 || px > rightPx + 16) return;
+    const head = new THREE.Vector3(0, (opponent.bodyHeight + opponent.headHeight) * currentTuning().characterScale, opponent.position.z).project(camera);
+    const footY = (1-foot.y)*rect.height/2, headY = (1-head.y)*rect.height/2;
+    const topY = Math.min(footY,headY)-20, bottomY = Math.max(footY,headY)+20;
+    if (py < topY || py > bottomY || px < leftPx - 16 || px > rightPx + 16) return;
     event.preventDefault();
     const x = THREE.MathUtils.clamp(-5 + 10 * (px - leftPx) / (rightPx - leftPx), -5, 5);
     if (startAttack(player, opponent, player.manualAttack, x)) {
@@ -2296,6 +2593,7 @@ function beginMatch() {
     updateHUD();
     updateControls();
     resizeGame();
+    updateCollisionDebug();
     renderer.render(scene, camera);
 }
 function restartMatch(event) {
@@ -2436,6 +2734,7 @@ function renderSelection() {
 }
 
 function openSelection() {
+    setTuningOpen(false);
     if (!gameOver || selectionOpen) return;
     selectionOpen = true;
     direction = 0;
@@ -2457,7 +2756,7 @@ restartButton.addEventListener("pointerup", restartMatch);
 restartButton.addEventListener("click", restartMatch);
 
 window.addEventListener("keydown", (event) => {
-    if (gameOver) return;
+    if (gameOver || tuningOpen) return;
     if (event.key === "ArrowLeft") direction = -1;
     if (event.key === "ArrowRight") direction = 1;
 });
@@ -2472,6 +2771,104 @@ window.addEventListener("keyup", (event) => {
     }
 });
 
+const tuneFields = ["angle","divisor","zoom","characterScale","clearance","hudMargin","sideMargin","verticalOffset","bodyFit","projectileSize","farRatio"];
+function tuneValue(key) {
+    return currentTuning()[key];
+}
+function tuneFormat(key, value) {
+    if (key === "angle") return value + "°";
+    if (key === "divisor") return value.toFixed(1) + " m";
+    if (["hudMargin","sideMargin","verticalOffset"].includes(key)) return value + "%";
+    return value.toFixed(2) + "×";
+}
+function syncTuningPanel() {
+    // Use literal keys instead of the later-initialized tuneFields variable:
+    // the first resize occurs before panel listeners are installed.
+    for (const key of ["angle","divisor","zoom","characterScale","clearance","hudMargin","sideMargin","verticalOffset","bodyFit","projectileSize","farRatio"]) {
+        const value = tuneValue(key);
+        document.getElementById("tune-" + key).value = value;
+        document.getElementById("value-" + key).textContent = tuneFormat(key, value);
+    }
+    document.getElementById("tune-fit").checked = currentTuning().fit;
+    document.getElementById("tune-collisionDebug").checked = currentTuning().collisionDebug;
+}
+function updateTuningReadout() {
+    const frame = lastTuningFrame;
+    if (!frame) return;
+    const label = frame.mode === "wide" ? "Wide / tablet" : frame.mode === "landscape" ? "Phone landscape" : "Portrait";
+    const message = frame.capped ? " · Fit limiter active" : currentTuning().fit ? " · Fit on" : " · Fit off (clipping possible)";
+    document.getElementById("tuneEffective").textContent = label + " · " + (frame.halfWidth * 2).toFixed(1) + " m visible" + message;
+}
+function refreshPresentationScale() {
+    for (const fighter of [player, opponent]) {
+        const visual = fighterVisuals.get(fighter);
+        if (visual) visual.anchor.scale.setScalar(visual.baseScale * currentTuning().characterScale);
+    }
+    for (const projectile of projectiles) syncProjectileVisual(projectile);
+    updateCollisionDebug();
+}
+function applyTuning() {
+    refreshPresentationScale();
+    syncTuningPanel();
+    saveTuning();
+    resizeGame();
+    if (!selectionOpen) renderer.render(scene, camera);
+}
+function setTuningOpen(open) {
+    tuningOpen = open && !selectionOpen;
+    direction = 0;
+    document.body.classList.toggle("tuning-open", tuningOpen);
+    document.getElementById("tunePanel").hidden = !tuningOpen;
+    document.getElementById("tuneToggle").setAttribute("aria-expanded", String(tuningOpen));
+    document.getElementById("tuneToggle").textContent = tuningOpen ? "Close tuning" : "Tuning";
+    if (tuningOpen) syncTuningPanel();
+}
+for (const key of tuneFields) {
+    document.getElementById("tune-" + key).addEventListener("input", event => {
+        const value = Number(event.target.value);
+        currentTuning()[key] = value;
+        applyTuning();
+    });
+}
+document.getElementById("tune-collisionDebug").addEventListener("change", event => {
+    currentTuning().collisionDebug = event.target.checked;
+    applyTuning();
+});
+document.getElementById("tune-fit").addEventListener("change", event => {
+    currentTuning().fit = event.target.checked;
+    applyTuning();
+});
+document.getElementById("tuneToggle").addEventListener("click", () => setTuningOpen(!tuningOpen));
+document.getElementById("tuneClose").addEventListener("click", () => setTuningOpen(false));
+document.getElementById("tuneReset").addEventListener("click", () => {
+    cameraTuning = freshTuning();
+    applyTuning();
+});
+document.getElementById("tuneOriginal").addEventListener("click", () => {
+    currentTuning().fit = true;
+    applyTuning();
+});
+document.getElementById("tuneCopy").addEventListener("click", async () => {
+    const value = JSON.stringify(cameraTuning, null, 2);
+    const status = document.getElementById("tuneCopyStatus");
+    try {
+        await navigator.clipboard.writeText(value);
+        status.textContent = "Settings copied.";
+    } catch (_) {
+        const field = document.createElement("textarea");
+        field.value = value;
+        field.readOnly = true;
+        field.style.cssText = "width:100%;height:80px;box-sizing:border-box;user-select:text;-webkit-user-select:text;touch-action:auto";
+        status.replaceChildren(field);
+        field.focus();
+        field.select();
+        field.setSelectionRange(0, value.length);
+        try { if (document.execCommand("copy")) status.textContent = "Settings copied."; } catch (_) {}
+    }
+});
+syncTuningPanel();
+updateTuningReadout();
+
 let previousTime = performance.now();
 
 //###ANIMATION LOOP###
@@ -2483,7 +2880,12 @@ renderer.setAnimationLoop((time) => {
 
    previousTime = time;
 
-    if (selectionOpen) return;
+    if (selectionOpen) { updateCollisionDebug(); return; }
+    updateCollisionDebug();
+    if (tuningOpen) {
+        renderer.render(scene, camera);
+        return;
+    }
     updateAnimatedFighter(player, delta);
     updateAnimatedFighter(opponent, delta);
     if (gameOver) {
@@ -2541,12 +2943,15 @@ renderer.setAnimationLoop((time) => {
     for (let i = projectiles.length - 1; i >= 0; i--) {
 
 		const projectile = projectiles[i];
+        const previousPosition = projectile.position.clone();
+        const previousRadius = projectile.renderRadius;
 
-   	projectile.position.addScaledVector(
+   	projectile.simPosition.addScaledVector(
 			projectile.velocity, delta
 		);
+        syncProjectileVisual(projectile);
 
-		if (checkHit(projectile)) {
+		if (checkHit(projectile, previousPosition, previousRadius)) {
 
 			applyDamage(
 				projectile.target,
@@ -2558,8 +2963,8 @@ renderer.setAnimationLoop((time) => {
 			if (gameOver) break;
 			
 		} else if (
-			Math.abs(projectile.position.z) > 8 ||
-			Math.abs(projectile.position.x) > 6
+			Math.abs(projectile.simPosition.z) > 8 ||
+			Math.abs(projectile.simPosition.x) > 6
 		) {
 		
 		removeProjectile(i);
