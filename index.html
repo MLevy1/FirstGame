@@ -1,0 +1,2488 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+	<title>Game 0.09 — Animation Test 3</title>
+	<style>
+		body {
+			margin: 0;
+			overflow: hidden;
+		}
+
+		canvas {
+			display: block
+		}
+
+		button {
+    		position: fixed;
+    		bottom: 30px;
+    		width: 75px;
+    		height: 75px;
+    		font-size: 30px;
+    		background: #333333aa;
+    		color: white;
+    		border: 1px solid white;
+    		border-radius: 12px;
+    		touch-action: none;
+    		user-select: none;
+    		z-index: 10;
+		}
+
+		#left {
+    		left: 20px;
+		}
+
+		#right {
+    		left: 110px;
+		}
+
+		* {
+    		-webkit-user-select: none;
+    		user-select: none;
+    		-webkit-touch-callout: none;
+    		-webkit-tap-highlight-color: transparent;
+    		touch-action: none;
+		}
+		
+		#attack {
+			right: 20px;
+    		font-size: 18px;
+		}
+		
+        .fighter-hud {
+            position: fixed;
+            top: 16px;
+            width: min(38vw, 240px);
+            color: white;
+            font: bold 13px Arial, sans-serif;
+            z-index: 10;
+            pointer-events: none;
+            text-shadow: 0 1px 2px #000;
+        }
+        #playerHUD { left: 16px; }
+        #opponentHUD { right: 16px; }
+        .hud-label { display: flex; justify-content: space-between; gap: 4px; margin: 3px 0; }
+        .meter { height: 12px; background: #222c; border: 1px solid #eee9; border-radius: 4px; overflow: hidden; }
+        .meter.energy { height: 7px; }
+        .meter-fill { height: 100%; width: 100%; }
+        #playerHealthFill { background: #6499ef; }
+        #opponentHealthFill { background: #ef6666; }
+        .energy .meter-fill { background: #e3ae39; }
+        .energy.full .meter-fill { background: #fff0a0; }
+        .energy.full { box-shadow: 0 0 6px #ffe58a; }
+        #attack { font-size: 16px; line-height: 1.2; }
+        #attack.attack-charged { border-color: #ffe58a; background: #786020; }
+
+		#result {
+    		position: fixed;
+    		top: 40%;
+    		left: 50%;
+    		transform: translate(-50%, -50%);
+    		text-align: center;
+    		color: white;
+    		background: #222222ee;
+    		padding: 30px;
+    		border-radius: 12px;
+    		font-family: Arial;
+    		z-index: 20;
+		}
+
+		#restart {
+    		position: static;
+    		width: 160px;
+    		height: 50px;
+    		font-size: 20px;
+		}
+		
+
+        #special {
+            right: 110px;
+            font-size: 18px;
+        }
+        
+        button.unavailable {
+            opacity: 0.4;
+        }
+
+        button.special-ready {
+            background: #883333cc;
+            border-color: #ff6666;
+        }
+
+
+        [hidden] { display: none !important; }
+        body.selecting > :is(#left, #right, #attack, #special, .fighter-hud) {
+            visibility: hidden;
+        }
+        #selection {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(ellipse at 50% 10%, #263444, #10151c 75%);
+            color: #f4f6fa;
+            font: 16px Arial, sans-serif;
+            overflow: auto;
+            touch-action: pan-y;
+            padding: 14px;
+            box-sizing: border-box;
+        }
+        .selection-panel {
+            width: min(680px, 100%);
+            box-sizing: border-box;
+            padding: clamp(14px, 3vw, 26px);
+            border: 1px solid #435162;
+            border-radius: 18px;
+            background: #161e28;
+            margin: auto;
+        }
+        .selection-panel h1 { font-size: clamp(25px, 5vw, 36px); margin: 0 0 8px; }
+        .selection-panel p { color: #aebdce; margin: 0 0 18px; line-height: 1.4; font-size: 14px; }
+        .selection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .selection-role h2 { font-size: 15px; margin: 0 0 10px; color: #c9d5e4; }
+        .fighter-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        #selection button, #changeFighters {
+            position: static; width: 100%; height: auto;
+            font: bold 16px Arial, sans-serif; padding: 11px;
+            border-radius: 10px; box-sizing: border-box; cursor: pointer;
+            touch-action: manipulation;
+        }
+        #selection .fighter-option {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; gap: 4px; font-size: 14px; min-width: 0;
+            min-height: 80px; border: 1px solid #455467; background: #212d3a;
+        }
+        #selection .fighter-option[aria-pressed="true"] {
+            border: 2px solid #c6d9f6; padding: 10px; background: #31445b;
+        }
+        .fighter-swatch { width: 34px; height: 45px; display: grid; flex: 0 0 34px;
+            justify-items: center; align-content: center; gap: 2px; }
+        .fighter-swatch i { display: block; background: var(--fighter-color); }
+        .fighter-swatch i:first-child { width: 13px; height: 13px; border-radius: 2px; }
+        .fighter-swatch i:last-child { width: 24px; height: 26px; border-radius: 2px; }
+        .fighter-option span:last-child { overflow-wrap: anywhere; max-width: 100%; }
+        @media (max-width: 420px) {
+            .selection-grid { gap: 10px; }
+            .fighter-options { gap: 5px; }
+            #selection .fighter-option { padding: 6px 3px; font-size: 12px; min-height: 70px; }
+            #selection .fighter-option[aria-pressed="true"] { padding: 5px 2px; }
+        }
+        #selection #startMatch { margin-top: 18px; min-height: 50px; background: #e0ebfa; color: #172331; border-color: transparent; }
+        #selection #startMatch:disabled { opacity: .5; }
+        #changeFighters { margin-top: 10px; min-height: 44px; font-size: 15px; background: transparent; }
+        #result { width: min(290px, calc(100vw - 60px)); box-sizing: border-box; }
+        @media (max-height: 480px) {
+            #selection { padding: 8px; }
+            .selection-panel { padding: 12px 16px; }
+            .selection-panel h1 { font-size: 24px; margin-bottom: 4px; }
+            .selection-panel p { margin-bottom: 10px; }
+            .selection-role h2 { margin-bottom: 5px; }
+            #selection .fighter-option { min-height: 56px; padding: 5px 3px; flex-direction: row; gap: 4px; font-size: 13px; }
+            #selection .fighter-option[aria-pressed="true"] { padding: 4px 2px; }
+            .fighter-swatch { width: 26px; flex-basis: 26px; height: 38px; }
+            .fighter-swatch i:first-child { width: 10px; height: 10px; }
+            .fighter-swatch i:last-child { width: 18px; height: 20px; }
+            #selection #startMatch { margin-top: 10px; min-height: 44px; }
+        }
+        html:has(body.selecting), body.selecting { touch-action: pan-y; }
+        #assetStatus { margin: 10px 0 0; font-size: 13px; color: #b5c9dc; overflow-wrap: anywhere; }
+        #assetPicker { display: block; max-width: 100%; margin-top: 6px; font: 12px Arial, sans-serif; color: #cbd6e5; touch-action: manipulation; }
+        #assetOptions { margin-top: 8px; font-size: 12px; color: #cbd6e5; }
+        #assetOptions summary { cursor: pointer; touch-action: manipulation; }
+        #assetOptions input[type=url] { box-sizing: border-box; display: block; width: 100%; margin-top: 6px; padding: 7px; color: #f4f6fa; background: #263444; border: 1px solid #566579; border-radius: 5px; font: 13px Arial, sans-serif; touch-action: manipulation; user-select: text; -webkit-user-select: text; }
+        #assetOptions label { display: block; margin-top: 8px; }
+        #rememberAssets { touch-action: manipulation; vertical-align: middle; }
+        #forgetAssets { position: static; margin-top: 6px; min-height: 35px; width: auto !important; font-size: 12px !important; padding: 6px 10px !important; }
+        .asset-label { display: block; margin-top: 10px; font-size: 12px; color: #cbd6e5; }
+        #selection .fighter-option { min-height: 48px; }
+        #selection .fighter-option .fighter-swatch { display: none; }
+        #selection #startMatch { margin-top: 12px; }
+        @media (max-height: 480px) {
+            .selection-panel p { margin-bottom: 6px; }
+            #selection .fighter-option { min-height: 44px; }
+            #assetStatus { margin-top: 5px; }
+            .asset-label { margin-top: 5px; }
+        }
+    </style>
+    <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body class="selecting">
+    <main id="selection" aria-labelledby="selectionTitle">
+        <div class="selection-panel">
+            <h1 id="selectionTitle">Choose your fighters</h1>
+            <p>Choose an animated fighter for each side.</p>
+            <div class="selection-grid">
+                <section class="selection-role" aria-labelledby="playerChoiceTitle">
+                    <h2 id="playerChoiceTitle">Your fighter</h2>
+                    <div id="playerChoices" class="fighter-options"></div>
+                </section>
+                <section class="selection-role" aria-labelledby="opponentChoiceTitle">
+                    <h2 id="opponentChoiceTitle">Opponent (CPU)</h2>
+                    <div id="opponentChoices" class="fighter-options"></div>
+                </section>
+            </div>
+            <p id="assetStatus" role="status">Models load when you start the match.</p>
+            <label class="asset-label" for="assetPicker">Local GLB files (if needed)</label>
+            <input id="assetPicker" type="file" accept=".glb,model/gltf-binary,application/octet-stream" multiple>
+            <details id="assetOptions">
+                <summary>Asset loading options</summary>
+                <label><input id="rememberAssets" type="checkbox" checked> Remember imported GLBs on this device, if supported</label>
+                <label for="assetBase">Hosted asset folder URL (optional)</label>
+                <input id="assetBase" type="url" inputmode="url" placeholder="https://example.com/game/" autocomplete="off" spellcheck="false">
+                <button id="forgetAssets" type="button">Clear saved model files</button>
+            </details>
+            <button id="startMatch" type="button" disabled>Start match</button>
+        </div>
+    </main>
+	<button id="left"><</button>
+	<button id="right">></button>
+	<button id="attack">Attack</button>
+    <button id="special">Special</button>
+	<div id="playerHUD" class="fighter-hud">
+        <div class="hud-label"><span id="playerName">Player</span><span id="playerHealth">100 / 100</span></div>
+        <div class="meter"><div id="playerHealthFill" class="meter-fill"></div></div>
+        <div class="hud-label"><span>Energy</span><span id="playerEnergy">100%</span></div>
+        <div id="playerEnergyMeter" class="meter energy full"><div id="playerEnergyFill" class="meter-fill"></div></div>
+        <div class="hud-label"><span>Special</span><span id="playerSpecial">Ready</span></div>
+        <div class="meter special-meter"><div id="playerSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div></div>
+    </div>
+	<div id="opponentHUD" class="fighter-hud">
+        <div class="hud-label"><span id="opponentName">Opponent</span><span id="opponentHealth">100 / 100</span></div>
+        <div class="meter"><div id="opponentHealthFill" class="meter-fill"></div></div>
+        <div class="hud-label"><span>Energy</span><span id="opponentEnergy">100%</span></div>
+        <div id="opponentEnergyMeter" class="meter energy full"><div id="opponentEnergyFill" class="meter-fill"></div></div>
+        <div class="hud-label"><span>Special</span><span id="opponentSpecial">Ready</span></div>
+        <div class="meter special-meter"><div id="opponentSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div></div>
+    </div>
+
+
+	<div id="result" hidden>
+		<h1 id="resultText"></h1>
+		<button id="restart">Play Again</button>
+        <button id="changeFighters" type="button">Change fighters</button>
+	</div>
+<script>
+    // Prevent iOS WebKit pinch and double-tap zoom without blocking pointer controls.
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+        document.addEventListener(type, event => {
+            if (event.cancelable) event.preventDefault();
+        }, { passive: false });
+    }
+    document.addEventListener("touchmove", event => {
+        if (event.touches.length > 1 && event.cancelable) {
+            event.preventDefault();
+        }
+    }, { passive: false });
+    document.addEventListener("dblclick", event => {
+        if (event.cancelable) event.preventDefault();
+    }, { passive: false });
+</script>
+<script type="module">
+
+//Initialize threejs
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+
+//Create a scene
+const scene = new THREE.Scene();
+
+//Add a background
+scene.background = new THREE.Color(0x808080);
+// Neutral, two-sided arena lighting. Both fighters face opposite directions,
+// and a single strongly directional key left one side relatively dark.
+const CHARACTER_LIGHTING = {
+    ambient: 1.5,
+    hemisphere: 2.8,
+    key: 2.8,
+    opposingFill: 2.8,
+    textureFill: 0.45
+};
+scene.add(new THREE.AmbientLight(0xffffff, CHARACTER_LIGHTING.ambient));
+scene.add(new THREE.HemisphereLight(0xf7f9ff, 0xc5c8d1, CHARACTER_LIGHTING.hemisphere));
+const keyLight = new THREE.DirectionalLight(0xffffff, CHARACTER_LIGHTING.key);
+keyLight.position.set(3, 5, 6); scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0xffffff, CHARACTER_LIGHTING.opposingFill);
+fillLight.position.set(-3, 5, -6); scene.add(fillLight);
+
+//add a floor
+const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 16),
+    new THREE.MeshBasicMaterial({color: 0x555555})
+);
+
+floor.rotation.x = -Math.PI / 2;
+
+scene.add(floor);
+
+//add a grid
+const grid = new THREE.GridHelper(12, 12);
+
+grid.position.y = 0.01;
+
+scene.add(grid);
+
+
+// Character definitions: immutable templates, separate from match state.
+// Keep existing flat runtime properties so combat functions remain unchanged.
+function freezeDefinition(value) {
+    if (value && typeof value === "object") {
+        for (const child of Object.values(value)) freezeDefinition(child);
+        Object.freeze(value);
+    }
+    return value;
+}
+
+// Definitions and initial match snapshots contain only plain data.
+function copyFighterData(value) {
+    if (Array.isArray(value)) return value.map(copyFighterData);
+    if (value !== null && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([key, child]) =>
+            [key, copyFighterData(child)]));
+    }
+    return value;
+}
+
+const DEFAULT_FIGHTER_STATS = freezeDefinition({
+    // Physical parameters (world units are metres).
+    moveSpeed: 4,
+    bodyWidth: 0.7,
+    bodyHeight: 1.2,
+    bodyDepth: 0.4,
+    headWidth: 0.4,
+    headHeight: 0.4,
+    headDepth: 0.4,
+    projectileLaunchHeight: 1.2,
+    manualAimHeight: 0.7,
+    maxHealth: 100,
+    maxEnergy: 100,
+    energyRechargeRate: 20,
+    manualRechargeMultiplier: 1.5,
+    attackCooldown: 0,
+    attackStartup: 0,
+    projectileSpeed: 12,
+    projectileMinRadius: 0.05,
+    projectileRadius: 0.30,
+    projectileMinDamage: 1,
+    projectileDamage: 10,
+    projectileDamageExponent: 1.5,
+    barrageCount: 3,
+    barrageInterval: 0.25,
+    attackRecovery: 0,
+});
+
+// Character-specific AI personality; all defaults preserve Step 4 behavior.
+const DEFAULT_AI_PROFILE = freezeDefinition({
+    dodgeChance: 0.60,
+    dodgeReactionTime: 0.48,
+    dodgeMargin: 0.25,
+    dodgePlanInterval: 0.12,
+    idleChance: 0.45,
+    minimumIdleTime: 0.5,
+    maximumIdleTime: 1.5,
+    minimumMoveDistance: 1.5,
+    maximumMoveDistance: 4,
+    specialChance: 0.55,
+    specialTargetHealthThreshold: 0.40,
+    minimumAttackEnergy: 35,
+    targetAttackEnergy: 75,
+    attackDecisionInterval: 0.25,
+    conserveEnergyChance: 0.65,
+    openingEnergyFraction: 0.25,
+    minimumSpecialEnergyFraction: 0.65,
+    preferredSpecialEnergyFraction: 0.85,
+    lethalSpecialChance: 0.85,
+    specialEdgeThreshold: 4.25,
+    movingThreshold: 0.5,
+    // Lead factor = minimum + random * range (1 = full velocity prediction).
+    aimLeadMinimum: 0.65,
+    aimLeadRange: 0.35,
+    movingAttacks: ["predictive", "predictive", "spread", "sweep", "barrage", "area"],
+    stationaryAttacks: ["direct", "direct", "tracking", "spread", "barrage", "area"],
+    avoidRepeatAttacks: true,
+    repositionEdgeThreshold: 3,
+    dodgeCandidateStep: 0.25,
+    dodgeClearance: 0.02,
+    dodgeNearMissWeight: 0.2,
+    dodgeTravelPenalty: 0.025,
+});
+
+// Ordinary attack profiles are independent of AI and input controls.
+const DEFAULT_ATTACK_PROFILES = freezeDefinition({
+    direct: { aim: "snapshot", manual: true },
+    tracking: { aim: "tracking", manual: false },
+    predictive: { aim: "predictive", manual: true },
+    spread: { aim: "snapshot", manual: true, offsets: [-1.5, 0, 1.5], budget: 18 },
+    barrage: { aim: "snapshot", manual: false, offsets: [0, -1.5, 1.5], interval: 0.25, budget: 15 },
+    sweep: { aim: "lane", manual: false, count: 5, interval: 0.35, budget: 20 },
+    area: { aim: "snapshot", manual: false, radius: 2, minRadius: 0.5, duration: 1, damage: 10 }
+});
+
+// Special attacks have their own immutable, per-character configuration.
+// The shared engine still spends ordinary energy and one full special charge.
+const DEFAULT_SPECIAL_PROFILE = freezeDefinition({
+    name: "Special",
+    aim: "predictive", // predictive or snapshot
+    damage: 20,
+    minDamage: 2,
+    damageExponent: 1.5,
+    radius: 0.75,
+    minRadius: 0.10,
+    speed: 16,
+    startup: 0,
+    recovery: 0,
+    maxCharge: 100,
+    baseRechargeTime: 5,
+    healthExponent: 1.38,
+    projectileColor: 0xff3333,
+    attackColor: 0x990000
+});
+
+// Every fighter definition is independent of its controller and arena lane.
+const STANDARD_FIGHTER = freezeDefinition({
+    stats: DEFAULT_FIGHTER_STATS,
+    special: DEFAULT_SPECIAL_PROFILE,
+    ai: DEFAULT_AI_PROFILE,
+    attacks: Object.keys(DEFAULT_ATTACK_PROFILES),
+    autoAttack: "predictive",
+    manualAttack: "direct"
+});
+
+// Visual clip assignments and release timing are deliberately editable here.
+const CHARACTER_ROSTER = freezeDefinition({
+    ml1: { ...STANDARD_FIGHTER, name: "Ultimate Auditor", baseColor: 0x3366cc,
+        model: "ultimate_auditor.glb",
+        animation: { idle: "Right_hook", idlePose: true, left: "MoveLeft", right: "MoveRight",
+            attack: "Right_hook", special: "Throw", hit: "Reaction_1", death: "Death_2",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } },
+    al: { ...STANDARD_FIGHTER, name: "Dark Disney Mom", baseColor: 0x159b91,
+        model: "dark_disney_mom.glb",
+        animation: { idle: "Idle", left: "MoveLeft", right: "MoveRight",
+            attack: "QuickThrow", special: "Special", hit: "Reaction", death: "Death_1",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } },
+    noah: { ...STANDARD_FIGHTER, name: "Captain Chaos", baseColor: 0xcc3333,
+        model: "captain_chaos.glb",
+        animation: { idle: "Happy_Idle", left: "MoveLeft", right: "MoveRight",
+            attack: "Fight", attackTrim: 1.0, special: "Backfilp", hit: "Reaction", death: "Death",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } },
+    summer: { ...STANDARD_FIGHTER, name: "Capitalist Princess", baseColor: 0xd89128,
+        model: "capitalist_princess.glb",
+        animation: { idle: "Idle", left: "MoveLeft", right: "MoveRight",
+            attack: "Throw", special: "Uppercut", hit: null, death: "Death",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } }
+});
+const ROSTER_KEYS = Object.freeze(Object.keys(CHARACTER_ROSTER));
+const MATCH_ROLES = freezeDefinition({
+    player: { controller: "human", laneZ: 5 },
+    opponent: { controller: "cpu", laneZ: -5 }
+});
+let selectedFighters = { player: "ml1", opponent: "noah" };
+let selectionOpen = true;
+let loadingMatch = false;
+const localAssets = new Map();
+const glbLoader = new GLTFLoader();
+const fighterVisuals = new WeakMap();
+let matchAssets = new Map();
+
+function disposeResources(roots) {
+    const geometries = new Set(), materials = new Set(), textures = new Set(), skeletons = new Set();
+    for (const root of roots) root.traverse(o => {
+        if (o.geometry) geometries.add(o.geometry);
+        if (o.material) for (const m of [].concat(o.material)) materials.add(m);
+        if (o.isSkinnedMesh && o.skeleton) skeletons.add(o.skeleton);
+    });
+    for (const m of materials) {
+        for (const v of Object.values(m)) if (v?.isTexture) textures.add(v);
+        m.dispose();
+    }
+    for (const t of textures) t.dispose();
+    for (const g of geometries) g.dispose();
+    for (const skeleton of skeletons) skeleton.dispose();
+}
+
+// Uploaded assets may be remembered in origin-local browser storage. Koder's
+// about:blank preview can deny both local file resolution and persistent storage;
+// never assume access to the iPad filesystem or silently publish the GLBs.
+const ASSET_DB_NAME = "FamilyFightGLBAssets";
+const ASSET_STORE_NAME = "models";
+const ASSET_BASE_KEY = "familyFight.assetBase";
+let cacheDBPromise = null;
+let cacheAvailable = null;
+
+function openAssetDB() {
+    if (cacheDBPromise) return cacheDBPromise;
+    cacheDBPromise = new Promise((resolve, reject) => {
+        try {
+            const request = indexedDB.open(ASSET_DB_NAME, 1);
+            const timer = setTimeout(() => reject(new Error("Local cache unavailable")), 2500);
+            request.onupgradeneeded = () => {
+                if (!request.result.objectStoreNames.contains(ASSET_STORE_NAME))
+                    request.result.createObjectStore(ASSET_STORE_NAME);
+            };
+            request.onsuccess = () => { clearTimeout(timer); resolve(request.result); };
+            request.onerror = () => { clearTimeout(timer); reject(request.error); };
+            request.onblocked = () => { clearTimeout(timer); reject(new Error("Local cache blocked")); };
+        } catch (error) { reject(error); }
+    }).then(db => { cacheAvailable = true; return db; }, error => {
+        cacheAvailable = false; throw error;
+    });
+    return cacheDBPromise;
+}
+
+async function cacheRead(name) {
+    try {
+        const db = await openAssetDB();
+        return await new Promise((resolve, reject) => {
+            const tx = db.transaction(ASSET_STORE_NAME, "readonly");
+            const request = tx.objectStore(ASSET_STORE_NAME).get(name);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+            tx.onabort = () => reject(tx.error);
+        });
+    } catch { return null; }
+}
+
+async function cacheWrite(name, file) {
+    const db = await openAssetDB();
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSET_STORE_NAME, "readwrite");
+        tx.objectStore(ASSET_STORE_NAME).put(file, name);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
+async function cacheClear() {
+    const db = await openAssetDB();
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(ASSET_STORE_NAME, "readwrite");
+        tx.objectStore(ASSET_STORE_NAME).clear();
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
+function hostedBase() {
+    const raw = document.getElementById("assetBase").value.trim();
+    if (!raw) return null;
+    const url = new URL(raw);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
+        throw new Error("Use an HTTP(S) asset-folder URL.");
+    url.search = ""; url.hash = "";
+    if (!url.pathname.endsWith("/")) url.pathname += "/";
+    return url.href;
+}
+
+function siblingURL(filename) {
+    try {
+        const base = new URL(document.baseURI);
+        // about:blank and data: documents have no addressable sibling files.
+        if (!["http:", "https:", "file:"].includes(base.protocol)) return null;
+        return new URL(encodeURIComponent(filename), base).href;
+    } catch { return null; }
+}
+
+function assetStatusText() {
+    if (localAssets.size) return localAssets.size + " of 4 GLBs imported for this session.";
+    if (document.getElementById("assetBase").value.trim())
+        return "Models will load from the hosted asset folder.";
+    if (!siblingURL("probe.glb"))
+        return "This preview has no accessible folder URL. Start match will try saved GLBs; otherwise import files or set a hosted folder.";
+    return "Models load automatically from the HTML folder when you start a match.";
+}
+
+// Lift dark textured surfaces regardless of their facing direction.
+// Reuse the existing color map (no new textures) as a subtle constant fill;
+// preserve the original GLB alpha, base color, normal, and roughness maps.
+// Do not replace materials that already have an intentional emissive channel.
+function applyCharacterLighting(model) {
+    const visited = new Set();
+    model.traverse(object => {
+        for (const material of [].concat(object.material || [])) {
+            if (visited.has(material)) continue;
+            visited.add(material);
+            if (!material.isMeshStandardMaterial || !material.map ||
+                !material.emissive || material.emissiveMap ||
+                material.emissive.getHex() !== 0x000000) continue;
+            material.emissiveMap = material.map;
+            material.emissive.setHex(0xffffff);
+            material.emissiveIntensity = CHARACTER_LIGHTING.textureFill;
+            material.needsUpdate = true;
+        }
+    });
+}
+
+async function loadModel(key) {
+    const def = CHARACTER_ROSTER[key];
+    const name = def.model.toLowerCase();
+    const picked = localAssets.get(name);
+    let gltf;
+    if (picked) {
+        gltf = await glbLoader.parseAsync(await picked.arrayBuffer(), "");
+    } else {
+        // An explicit hosted folder overrides the document folder. Do not try
+        // stale cache before fresh hosted files, which may be revised in Blender.
+        const explicit = hostedBase();
+        const url = explicit ? new URL(encodeURIComponent(def.model), explicit).href : siblingURL(def.model);
+        let networkError = null;
+        if (url) {
+            try { gltf = await glbLoader.loadAsync(url); }
+            catch (error) { networkError = error; }
+        }
+        if (!gltf) {
+            const saved = document.getElementById("rememberAssets").checked ? await cacheRead(name) : null;
+            if (saved) gltf = await glbLoader.parseAsync(await saved.arrayBuffer(), "");
+            else throw new Error(def.name + ": " + (networkError ? "could not read the model URL." : "no accessible model folder.") + " Select " + def.model + " or set a hosted folder.");
+        }
+    }
+    if (!gltf.scene || !gltf.animations?.length) {
+        if (gltf.scene) disposeResources([gltf.scene]);
+        throw new Error(def.name + ": file contains no animated scene.");
+    }
+    applyCharacterLighting(gltf.scene);
+    return gltf;
+}
+
+// Keep the combat position authoritative. Preserve vertical motion / rotations but
+// remove horizontal hip travel from visual clips to avoid drifting off the hitbox.
+function inPlaceClip(original, asset, trim) {
+    let clip = original.clone();
+    if (trim) clip = THREE.AnimationUtils.subclip(clip, clip.name + "_short", 0, Math.round(trim * 30), 30);
+    for (const track of clip.tracks) {
+        if (!/hips.*\.position$/i.test(track.name)) continue;
+        const nodeName = track.name.slice(0, -".position".length);
+        const node = asset.getObjectByName(nodeName);
+        const stride = track.getValueSize();
+        if (stride !== 3) continue;
+        const x = node?.position.x ?? track.values[0];
+        const z = node?.position.z ?? track.values[2];
+        for (let i = 0; i < track.values.length; i += 3) {
+            track.values[i] = x;
+            track.values[i + 2] = z;
+        }
+    }
+    return clip;
+}
+
+function attachVisual(fighter, gltf) {
+    const def = CHARACTER_ROSTER[fighter.characterId];
+    const model = cloneSkeleton(gltf.scene);
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model, true);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    if (bounds.isEmpty() || !Number.isFinite(size.y) || size.y < 0.001) throw new Error(def.name + ": invalid model bounds");
+    const anchor = new THREE.Group(), offset = new THREE.Group();
+    offset.position.set(-center.x, -bounds.min.y, -center.z);
+    offset.add(model); anchor.add(offset);
+    // Test build uses a shared height to preserve the placeholder combat scale.
+    anchor.scale.setScalar((fighter.bodyHeight + fighter.headHeight) / size.y);
+    anchor.rotation.y = fighter.controller === "human" ? Math.PI : 0;
+    model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    const clips = {};
+    for (const slot of ["idle","left","right","attack","special","hit","death"]) {
+        const original = gltf.animations.find(a => a.name === def.animation[slot]);
+        if (original) clips[slot] = inPlaceClip(original, model, slot === "attack" ? def.animation.attackTrim : null);
+    }
+    for (const slot of ["idle","left","right","attack","special","death"]) {
+        if (!clips[slot]) throw new Error(def.name + ": missing clip " + def.animation[slot]);
+    }
+    const visual = { anchor, model, mixer: new THREE.AnimationMixer(model), clips,
+        config: def.animation, placeholders: [...fighter.children], action: null, state: null, oneShot: false, elapsed: 0, duration: 0 };
+    fighterVisuals.set(fighter, visual);
+    fighter.add(anchor);
+    for (const mesh of visual.placeholders) mesh.visible = false;
+    resetVisual(fighter);
+}
+
+function setVisualAction(fighter, state, seconds = null, restart = false) {
+    const v = fighterVisuals.get(fighter);
+    if (!v || !v.clips[state]) return false;
+    if (!restart && v.state === state) return true;
+    const clip = v.clips[state];
+    const oneShot = ["attack","special","hit","death"].includes(state);
+    const action = v.mixer.clipAction(clip);
+    const previous = v.action;
+    if (previous && previous !== action) previous.fadeOut(0.06);
+    action.stopFading().reset().setEffectiveWeight(1);
+    action.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
+    action.clampWhenFinished = oneShot;
+    const duration = seconds ?? clip.duration;
+    action.setEffectiveTimeScale(clip.duration / Math.max(0.01, duration));
+    if (previous && previous !== action) action.fadeIn(0.06);
+    action.play();
+    if (state === "idle" && v.config.idlePose) { action.time = 0; action.paused = true; }
+    v.action = action; v.state = state; v.oneShot = oneShot; v.elapsed = 0; v.duration = duration;
+    v.mixer.update(0);
+    return true;
+}
+
+function resetVisual(fighter) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return;
+    v.mixer.stopAllAction();
+    v.action = null; v.state = null; v.oneShot = false;
+    setVisualAction(fighter, "idle", null, true);
+}
+
+function playAttackVisual(fighter, type) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return 0;
+    const special = type === "special";
+    const slot = special ? "special" : "attack";
+    const duration = special ? v.config.specialSeconds : v.config.attackSeconds;
+    if (!setVisualAction(fighter, slot, duration, true)) return 0;
+    return special ? v.config.specialRelease : v.config.attackRelease;
+}
+
+function updateAnimatedFighter(fighter, delta) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return;
+    if (v.state === "death") { v.mixer.update(delta); return; }
+    if (v.oneShot && (v.elapsed < v.duration || fighter.pendingTarget !== null)) {
+        v.elapsed += delta; v.mixer.update(delta); return;
+    }
+    // MoveLeft/MoveRight refer to the GLB's local axes; reverse them for the near lane.
+    const vx = fighter.controller === "human" ? -fighter.velocityX : fighter.velocityX;
+    setVisualAction(fighter, vx < -0.02 ? "left" : vx > 0.02 ? "right" : "idle");
+    v.mixer.update(delta);
+}
+
+function detachVisual(fighter) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return;
+    v.mixer.stopAllAction(); v.mixer.uncacheRoot(v.model);
+    // Skeleton clones have independent bone textures; mesh resources are shared by match assets.
+    const skeletons = new Set();
+    v.model.traverse(o => { if (o.isSkinnedMesh && o.skeleton) skeletons.add(o.skeleton); });
+    for (const skeleton of skeletons) skeleton.dispose();
+    fighter.remove(v.anchor);
+    for (const mesh of v.placeholders) mesh.visible = true;
+    fighterVisuals.delete(fighter);
+}
+
+function releaseMatchAssets() {
+    disposeResources([...matchAssets.values()].map(g => g.scene));
+    matchAssets.clear();
+}
+
+
+//creates character
+function createCharacter(definition) {
+    const color = definition.baseColor;
+
+	const character = new THREE.Group();
+
+	character.baseColor = color;
+    character.fighterName = definition.name;
+    // A definition can override only the parameters that differ from the defaults.
+    const stats = { ...DEFAULT_FIGHTER_STATS, ...definition.stats };
+    Object.assign(character, copyFighterData(stats));
+    character.attackProfiles = Object.fromEntries(definition.attacks.map(type => {
+        if (!Object.hasOwn(DEFAULT_ATTACK_PROFILES, type)) throw new Error("Unknown attack: " + type);
+        return [type, copyFighterData({ ...DEFAULT_ATTACK_PROFILES[type], ...definition.attackOverrides?.[type] })];
+    }));
+    character.specialProfile = copyFighterData({ ...DEFAULT_SPECIAL_PROFILE, ...definition.special });
+    character.aiProfile = copyFighterData({ ...DEFAULT_AI_PROFILE, ...definition.ai });
+    character.autoAttack = definition.autoAttack;
+    character.manualAttack = definition.manualAttack;
+    if (!character.attackProfiles[character.autoAttack] ||
+        !character.attackProfiles[character.manualAttack]?.manual) throw new Error("Invalid attack controls");
+    character.velocityX = 0;
+
+    //Assign health properties
+	character.health = character.maxHealth;
+
+    // Rechargeable offensive energy (prototype values)
+    character.energy = character.maxEnergy;
+    character.energyRechargeMultiplier = 1;
+    character.lastAttackEnergy = 0;
+    character.attackEnergyFraction = 0;
+
+	//Assign attack properties
+	character.attackTimer = 0;
+
+    character.specialCharge = character.specialProfile.maxCharge;
+
+    character.isSpecialAttacking = false;
+
+    //Establish barrage properties
+    character.isBarraging = false;
+
+    character.barrageRemaining = 0;
+    character.barrageTimer = 0;
+    character.barrageTarget = null;
+    character.barrageAim = null;
+
+    character.barragePattern = "sequential";
+    character.sweepDirection = 1;
+
+    character.isAreaAttacking = false;
+
+    character.activeAreaRadius = 0;
+    character.activeAreaDamage = 0;
+
+    character.areaTimer = 0;
+    character.areaTarget = null;
+    character.areaPosition = null;
+
+    character.areaMarker = null;
+    character.areaProjectile = null;
+
+    //Initialize the startup timer
+    character.startupTimer = 0;
+
+    //Store the pending target
+	character.pendingTarget = null;
+
+	//Store the intended target position
+	character.targetPosition = null;
+
+	//Assign a targeting property
+	character.trackingAttack = false;
+
+	//Assign recovery properties
+	character.recoveryTimer = 0;
+
+    //Create the character's body
+	const body = new THREE.Mesh(
+		new THREE.BoxGeometry(character.bodyWidth, character.bodyHeight, character.bodyDepth),
+		new THREE.MeshBasicMaterial({color: color})
+	);
+
+    //Place the character's body in the scene
+	body.position.y = character.bodyHeight / 2;
+	character.add(body);
+
+    //Create the character's head
+	const head = new THREE.Mesh(
+		new THREE.BoxGeometry(character.headWidth, character.headHeight, character.headDepth),
+		new THREE.MeshBasicMaterial({color: color})
+	);
+
+    //Place the character's head in the scene
+	head.position.y = character.bodyHeight + character.headHeight / 2;
+	character.add(head);
+
+	return character;
+}
+
+//creates projectile
+function createProjectile(color, radius) {
+
+    const projectile = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 16, 16),
+        new THREE.MeshBasicMaterial({color: color})
+    );
+
+    return projectile;
+}
+
+// Create independent match instances; only the CPU slot receives AI runtime state.
+function initializeOpponent(fighter) {
+    //Establish evasion properties
+
+    fighter.dodgeTargetX = null;
+    fighter.dodgePlanTimer = 0;
+    fighter.dodgeRisk = 0;
+    fighter.attacksWhileDodging = 0;
+
+    //Establish movement behavior properties
+    fighter.movementState = "idle";
+    fighter.movementTimer = 0;
+    fighter.movementTargetX = 0;
+
+    fighter.lastAttackType = null;
+
+    // Experimental offensive AI tuning.
+    fighter.lastDecision = "None";
+    fighter.dodgeCount = 0;
+    fighter.normalAttackCount = 0;
+    fighter.specialAttackCount = 0;
+    fighter.aimX = null;
+
+}
+
+function spawnFighter(key, role) {
+    if (!Object.hasOwn(CHARACTER_ROSTER, key) || !Object.hasOwn(MATCH_ROLES, role)) {
+        throw new Error("Invalid fighter or match role");
+    }
+    const fighter = createCharacter(CHARACTER_ROSTER[key]);
+    fighter.characterId = key;
+    fighter.controller = MATCH_ROLES[role].controller;
+    fighter.position.set(0, 0, MATCH_ROLES[role].laneZ);
+    if (fighter.controller === "cpu") initializeOpponent(fighter);
+    scene.add(fighter);
+    return fighter;
+}
+
+let player = spawnFighter(selectedFighters.player, "player");
+let opponent = spawnFighter(selectedFighters.opponent, "opponent");
+
+//Create the threat analysis function
+function getIncomingThreats(character) {
+
+    const threats = [];
+
+    for (const projectile of projectiles) {
+
+        if (projectile.target !== character) continue;
+
+        if (Math.abs(projectile.velocity.z) < 0.001) {
+            continue;
+        }
+
+        const dz =
+            character.position.z -
+            projectile.position.z;
+
+        const timeToImpact =
+            dz / projectile.velocity.z;
+
+        if (timeToImpact <= 0) continue;
+
+        const impactX =
+            projectile.position.x +
+            projectile.velocity.x * timeToImpact;
+
+        const hitRadius =
+            character.bodyWidth / 2 + projectile.radius;
+
+        const difference = Math.abs(
+            impactX - character.position.x
+        );
+
+        threats.push({
+
+            type: "projectile",
+
+            projectile: projectile,
+
+            timeToImpact: timeToImpact,
+
+            impactX: impactX,
+
+            hitRadius: hitRadius,
+
+            damage: projectile.damage,
+
+            threatensCurrentPosition:
+                difference <= hitRadius
+
+        });
+    }
+
+    const attacker =
+        character === player
+            ? opponent
+            : player;
+
+    if (
+        attacker.isAreaAttacking &&
+        attacker.areaTarget === character
+    ) {
+
+        threats.push({
+
+            type: "area",
+
+            projectile: attacker.areaProjectile,
+
+            timeToImpact: attacker.areaTimer,
+
+            impactX: attacker.areaPosition.x,
+
+            hitRadius: attacker.activeAreaRadius,
+
+            damage: attacker.activeAreaDamage,
+
+            threatensCurrentPosition:
+                Math.abs(
+                    character.position.x -
+                    attacker.areaPosition.x
+                ) <= attacker.activeAreaRadius
+
+        });
+    }
+
+
+    threats.sort(
+        (a, b) => a.timeToImpact - b.timeToImpact
+    );
+
+    return threats;
+}
+
+//Create the movement decision function
+function chooseOpponentMovement() {
+
+    if (Math.random() < opponent.aiProfile.idleChance) {
+
+        opponent.movementState = "idle";
+
+        opponent.movementTimer =
+            opponent.aiProfile.minimumIdleTime +
+            Math.random() * (
+                opponent.aiProfile.maximumIdleTime -
+                opponent.aiProfile.minimumIdleTime
+            );
+
+        return;
+    }
+
+    opponent.movementState = "reposition";
+
+    let direction =
+        Math.random() < 0.5 ? -1 : 1;
+
+    if (opponent.position.x > opponent.aiProfile.repositionEdgeThreshold) {
+        direction = -1;
+    }
+
+    if (opponent.position.x < -opponent.aiProfile.repositionEdgeThreshold) {
+        direction = 1;
+    }
+
+    const distance =
+        opponent.aiProfile.minimumMoveDistance +
+        Math.random() * (
+            opponent.aiProfile.maximumMoveDistance -
+            opponent.aiProfile.minimumMoveDistance
+        );
+
+    opponent.movementTargetX =
+        THREE.MathUtils.clamp(
+            opponent.position.x +
+            direction * distance,
+            -5,
+            5
+        );
+}
+
+//Create the movement update function
+function updateOpponentMovement(delta) {
+
+    opponent.velocityX = 0;
+
+    if (gameOver) return;
+
+    if (opponent.movementState === "idle") {
+
+        opponent.movementTimer -= delta;
+
+        if (opponent.movementTimer <= 0) {
+
+            chooseOpponentMovement();
+        }
+
+        return;
+    }
+
+    if (opponent.movementState === "reposition") {
+
+        const difference =
+            opponent.movementTargetX -
+            opponent.position.x;
+
+        if (Math.abs(difference) <= 0.05) {
+
+            chooseOpponentMovement();
+
+            return;
+        }
+
+        moveCharacter(
+            opponent,
+            Math.sign(difference),
+            Math.min(
+                delta,
+                Math.abs(difference) / opponent.moveSpeed
+            )
+        );
+    }
+}
+
+
+// Predict the damage risk of moving toward a candidate destination.
+// The path includes travel time, stopping at the destination, and lane limits.
+function estimateDodgeRisk(startX, destination, threats) {
+    let risk = 0;
+    for (const threat of threats) {
+        const t = threat.timeToImpact;
+        const x = startX + Math.sign(destination - startX) *
+            Math.min(Math.abs(destination - startX), opponent.moveSpeed * t);
+        const distance = Math.abs(x - threat.impactX);
+        const margin = opponent.aiProfile.dodgeMargin;
+        if (distance <= threat.hitRadius) risk += threat.damage;
+        else if (distance < threat.hitRadius + margin) {
+            risk += threat.damage * opponent.aiProfile.dodgeNearMissWeight * (1 - (distance - threat.hitRadius) / margin);
+        }
+    }
+    return risk;
+}
+
+// Re-evaluate multiple incoming threats at short intervals rather than
+// committing blindly to the first projectile's nearest escape point.
+function updateOpponentEvasion(delta) {
+    if (gameOver) return false;
+    const x = opponent.position.x;
+    opponent.dodgePlanTimer -= delta;
+    if (opponent.dodgePlanTimer <= 0) {
+        opponent.dodgePlanTimer = opponent.aiProfile.dodgePlanInterval;
+        const threats = getIncomingThreats(opponent).filter(t =>
+            t.timeToImpact <= opponent.aiProfile.dodgeReactionTime);
+        const baseline = opponent.movementState === "reposition"
+            ? opponent.movementTargetX : x;
+        const baselineRisk = estimateDodgeRisk(x, baseline, threats);
+        let react = opponent.dodgeTargetX !== null;
+        for (const threat of threats) {
+            if (estimateDodgeRisk(x, baseline, [threat]) <= 0) continue;
+            if (!threat.projectile.dodgeEvaluated) {
+                threat.projectile.dodgeEvaluated = true;
+                threat.projectile.dodgeAccepted = Math.random() < opponent.aiProfile.dodgeChance;
+            }
+            if (threat.projectile.dodgeAccepted) react = true;
+        }
+        if (!threats.length || !react) {
+            opponent.dodgeTargetX = null;
+            opponent.dodgeRisk = baselineRisk;
+        } else {
+            const candidates = [x, baseline];
+            if (opponent.dodgeTargetX !== null) candidates.push(opponent.dodgeTargetX);
+            for (let dest = -5; dest <= 5; dest += opponent.aiProfile.dodgeCandidateStep) candidates.push(dest);
+            for (const threat of threats) {
+                const gap = threat.hitRadius + opponent.aiProfile.dodgeMargin + opponent.aiProfile.dodgeClearance;
+                candidates.push(Math.max(-5, threat.impactX - gap),
+                    Math.min(5, threat.impactX + gap));
+            }
+            const score = dest => estimateDodgeRisk(x, dest, threats) +
+                opponent.aiProfile.dodgeTravelPenalty * Math.abs(dest - x);
+            let best = x;
+            for (const dest of candidates) {
+                if (dest >= -5 && dest <= 5 && score(dest) < score(best) - 0.000001) best = dest;
+            }
+            if (opponent.dodgeTargetX === null && baselineRisk > 0 &&
+                estimateDodgeRisk(x, best, threats) < baselineRisk) {
+                opponent.dodgeCount++;
+            }
+            opponent.dodgeTargetX = best;
+            opponent.dodgeRisk = estimateDodgeRisk(x, best, threats);
+        }
+    }
+    if (opponent.dodgeTargetX === null) return false;
+    const difference = opponent.dodgeTargetX - x;
+    moveCharacter(opponent, Math.abs(difference) <= 0.01 ? 0 : Math.sign(difference),
+        Math.min(delta, Math.abs(difference) / opponent.moveSpeed));
+    return true;
+}
+
+//attack initiation function
+function startAttack(
+    attacker,
+    target,
+    attackType = "direct",
+    manualAimX = null
+) {
+
+    if (gameOver) return;
+    if (attacker.attackTimer > 0) return;
+    if (attacker.pendingTarget !== null) return;
+    if (attacker.recoveryTimer > 0) return;
+    if (attacker.isBarraging) return;
+    if (attacker.isAreaAttacking) return;
+
+    const profile = attacker.attackProfiles[attackType];
+    if (attackType !== "special" && !profile) return;
+    if (manualAimX !== null && attackType !== "special" && !profile.manual) return;
+
+    // Reject an uncharged special without spending energy or altering attack state.
+    if (attackType === "special" && attacker.specialCharge < attacker.specialProfile.maxCharge) return;
+
+    attacker.attackType = attackType;
+    attacker.energyRechargeMultiplier = attacker.controller === "human" && attackType === attacker.manualAttack && manualAimX !== null
+        ? attacker.manualRechargeMultiplier : 1;
+
+    //Modify attack initiation
+    attacker.isSpecialAttacking =
+        attackType === "special";
+
+    attacker.pendingTarget = target;
+
+    attacker.targetPosition =
+        target.position.clone();
+
+    if (manualAimX !== null && (attackType === "special" || profile.manual)) {
+        attacker.targetPosition.x = THREE.MathUtils.clamp(manualAimX, -5, 5);
+    }
+
+    attacker.explicitAim = manualAimX !== null;
+
+    attacker.trackingAttack =
+        profile?.aim === "tracking";
+
+    attacker.sweepDirection =
+        Math.random() < 0.5 ? -1 : 1;
+
+    const animationWindup = playAttackVisual(attacker, attackType);
+    attacker.startupTimer = Math.max(animationWindup,
+        attacker.isSpecialAttacking ? attacker.specialProfile.startup : attacker.attackStartup);
+
+    // Release zero-startup attacks immediately, including specials.
+    if (attacker.startupTimer <= 0) {
+        releaseAttack(attacker);
+        attacker.pendingTarget = null;
+        attacker.targetPosition = null;
+        attacker.startupTimer = 0;
+    }
+    return true;
+}
+
+
+// Estimate a target position using observed velocity, not future input.
+function estimateOpponentAim(speed, leadFactor = 1) {
+    let x = player.position.x;
+    for (let i = 0; i < 5; i++) {
+        const travelTime = Math.hypot(x - opponent.position.x,
+            player.position.z - opponent.position.z) / speed;
+        x = THREE.MathUtils.clamp(player.position.x +
+            player.velocityX * travelTime * leadFactor, -5, 5);
+    }
+    return x;
+}
+
+function chooseOpponentAttack() {
+    // Reserve specials for favorable opportunities, especially lethal shots.
+    const fraction = opponent.energy / opponent.maxEnergy;
+    const damage = getSpecialDamage(opponent, fraction);
+    const aim = opponent.specialProfile.aim === "predictive"
+        ? estimateOpponentAim(opponent.specialProfile.speed) : player.position.x;
+    const nearEdge = Math.abs(aim) >= opponent.aiProfile.specialEdgeThreshold;
+    const stationary = Math.abs(player.velocityX) < opponent.aiProfile.movingThreshold;
+    const lethal = player.health <= damage;
+    if (player.health / player.maxHealth <= opponent.aiProfile.specialTargetHealthThreshold &&
+        opponent.specialCharge >= opponent.specialProfile.maxCharge && fraction >= opponent.aiProfile.minimumSpecialEnergyFraction &&
+        (lethal || (fraction >= opponent.aiProfile.preferredSpecialEnergyFraction && (nearEdge || stationary))) &&
+        Math.random() < (lethal ? opponent.aiProfile.lethalSpecialChance : opponent.aiProfile.specialChance)) return "special";
+    const moving = Math.abs(player.velocityX) > opponent.aiProfile.movingThreshold;
+    const choices = moving
+        ? opponent.aiProfile.movingAttacks
+        : opponent.aiProfile.stationaryAttacks;
+    const allowed = choices.filter(type => Object.hasOwn(opponent.attackProfiles, type));
+    const candidates = allowed.length ? allowed : Object.keys(opponent.attackProfiles);
+    const filtered = opponent.aiProfile.avoidRepeatAttacks
+        ? candidates.filter(type => type !== opponent.lastAttackType) : candidates;
+    const pool = filtered.length ? filtered : candidates;
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function updateOpponentOffense(delta, dodging) {
+    if (gameOver || opponent.pendingTarget !== null ||
+        opponent.isBarraging || opponent.isAreaAttacking ||
+        opponent.recoveryTimer > 0 || opponent.attackTimer > 0) return;
+    opponentAttackTimer += delta;
+    if (opponentAttackTimer < opponent.aiProfile.attackDecisionInterval) return;
+    opponentAttackTimer = 0;
+    // Low-energy opponents are less able to return strong fire, not immobilized.
+    const opening = player.energy / player.maxEnergy <= opponent.aiProfile.openingEnergyFraction;
+    if (opponent.energy < opponent.aiProfile.minimumAttackEnergy ||
+        (opponent.energy < opponent.aiProfile.targetAttackEnergy && !opening) ||
+        (opponent.energy < opponent.maxEnergy && !opening && Math.random() < opponent.aiProfile.conserveEnergyChance)) {
+        opponent.lastDecision = "CONSERVE ENERGY";
+        return;
+    }
+    const type = chooseOpponentAttack();
+    // Imperfect prediction allows a player to reverse direction or bait a shot.
+    const aim = (type === "special" && opponent.specialProfile.aim === "predictive") || type === "predictive" || type === "spread"
+        ? estimateOpponentAim(type === "special" ? opponent.specialProfile.speed : opponent.projectileSpeed,
+            opponent.aiProfile.aimLeadMinimum + Math.random() * opponent.aiProfile.aimLeadRange)
+        : null;
+    if (startAttack(opponent, player, type, aim)) {
+        if (dodging) opponent.attacksWhileDodging++;
+        opponent.lastAttackType = type;
+        opponent.lastDecision = (opening ? "LOW ENERGY OPENING: " : "ATTACK: ") + type;
+        opponent.aimX = aim;
+        if (type === "special") opponent.specialAttackCount++;
+        else opponent.normalAttackCount++;
+    }
+}
+
+function releaseAttack(character) {
+
+    const target = character.pendingTarget;
+
+    // All attacks spend the shared reserve once per sequence.
+    character.lastAttackEnergy = character.energy;
+    character.attackEnergyFraction = character.energy / character.maxEnergy;
+    character.energy = 0;
+    if (character.attackType === "special") character.specialCharge = 0;
+
+    switch (character.attackType) {
+
+        case "special":
+            launchSpecialAttack(character, target);
+            break;
+
+        case "spread":
+            launchSpreadAttack(character, target);
+            break;
+
+        case "predictive":
+            if (character.explicitAim) launchProjectile(character, target, character.targetPosition);
+            else launchPredictiveAttack(character, target);
+            break;
+
+        case "barrage":
+            startBarrage(character, target);
+            break;
+
+        case "sweep":
+            startBarrage(character, target, "sweep");
+            break;
+
+        case "area":
+            startAreaAttack(character, target);
+            break;
+
+        default:
+            launchProjectile(character, target);
+            break;
+    }
+
+    if (
+        !character.isBarraging &&
+        !character.isAreaAttacking
+    ) {
+
+        character.recoveryTimer =
+            character.isSpecialAttacking
+                ? character.specialProfile.recovery
+                : character.attackRecovery;
+
+        character.attackTimer =
+            character.attackCooldown;
+
+        character.isSpecialAttacking = false;
+    }
+}
+
+//Process pending attacks
+function updateAttack(character, delta) {
+
+    character.recoveryTimer = Math.max(
+        0, character.recoveryTimer - delta
+    );
+
+    if (character.pendingTarget === null) return;
+
+    character.startupTimer -= delta;
+
+    if (character.startupTimer <= 0) {
+
+        releaseAttack(character);
+
+        character.pendingTarget = null;
+        character.targetPosition = null;
+        character.startupTimer = 0;
+    }
+}
+
+// Recharge continuously regardless of movement or attack state.
+function updateEnergy(character, delta) {
+    if (gameOver) return;
+    character.energy = Math.min(
+        character.maxEnergy,
+        character.energy + character.energyRechargeRate * character.energyRechargeMultiplier * delta
+    );
+}
+
+
+function updateSpecialCharge(character, delta) {
+    if (gameOver || character.health <= 0) return;
+    const health = THREE.MathUtils.clamp(character.health / character.maxHealth, 0, 1);
+    character.specialCharge = Math.min(character.specialProfile.maxCharge,
+        character.specialCharge + delta * character.specialProfile.maxCharge /
+        character.specialProfile.baseRechargeTime * Math.pow(health, character.specialProfile.healthExponent));
+}
+
+function getSpecialDamage(character, fraction) {
+    return Math.round(THREE.MathUtils.lerp(character.specialProfile.minDamage,
+        character.specialProfile.damage, Math.pow(THREE.MathUtils.clamp(fraction, 0, 1), character.specialProfile.damageExponent)));
+}
+
+//Determines the color of the character based on its attack type
+function getAttackColor(character) {
+
+    switch (character.attackType) {
+
+        case "special":
+            return character.specialProfile.attackColor;
+
+        case "tracking":
+            return 0xcc33ff;
+
+        case "spread":
+            return 0xffffff;
+
+        case "predictive":
+            return 0xff33aa;
+
+        case "barrage":
+            return 0x00ccff;
+
+        case "sweep":
+            return character.sweepDirection === 1
+                ? 0xffff00
+                : 0xff00ff;
+
+        case "area":
+            return 0xff6600;
+
+        default:
+            return 0xff8800;
+    }
+}
+
+function updateHUD() {
+    for (const [name, character] of [["player", player], ["opponent", opponent]]) {
+        const healthFraction = THREE.MathUtils.clamp(character.health / character.maxHealth, 0, 1);
+        const energyFraction = THREE.MathUtils.clamp(character.energy / character.maxEnergy, 0, 1);
+        document.getElementById(name + "Health").textContent = character.health + " / " + character.maxHealth;
+        document.getElementById(name + "HealthFill").style.width = (healthFraction * 100) + "%";
+        document.getElementById(name + "Energy").textContent = Math.floor(energyFraction * 100) + "%";
+        document.getElementById(name + "EnergyFill").style.width = (energyFraction * 100) + "%";
+        document.getElementById(name + "EnergyMeter").classList.toggle("full", energyFraction >= 1);
+        const specialFraction = character.specialCharge / character.specialProfile.maxCharge;
+        document.getElementById(name + "Special").textContent = specialFraction >= 1 ? "Ready" : Math.floor(specialFraction * 100) + "%";
+        document.getElementById(name + "SpecialFill").style.width = (specialFraction * 100) + "%";
+        if (name === "player") document.getElementById(name + "Energy").textContent += character.energyRechargeMultiplier > 1 ? " · 1.5x" : "";
+    }
+}
+
+function updateControls() {
+
+    const busy =
+        gameOver ||
+        player.pendingTarget !== null ||
+        player.recoveryTimer > 0 ||
+        player.isBarraging ||
+        player.isAreaAttacking;
+
+    const attackReady =
+        !busy &&
+        player.attackTimer <= 0;
+
+    const specialReady =
+        attackReady &&
+        player.specialCharge >= player.specialProfile.maxCharge;
+
+    attackControl.classList.toggle(
+        "unavailable",
+        !attackReady
+    );
+
+    specialButton.classList.toggle(
+        "unavailable",
+        !specialReady
+    );
+
+    specialButton.classList.toggle(
+        "special-ready",
+        specialReady
+    );
+
+    attackControl.classList.toggle("attack-charged", attackReady && player.energy >= player.maxEnergy);
+
+    if (player.attackTimer > 0) {
+
+        attackControl.textContent =
+            player.attackTimer.toFixed(1);
+
+    } else {
+
+        const fraction = THREE.MathUtils.clamp(player.energy / player.maxEnergy, 0, 1);
+        const profile = player.attackProfiles[player.autoAttack];
+        const count = profile.offsets?.length ?? profile.count ?? 1;
+        const minimum = count > 1 ? count : player.projectileMinDamage;
+        const maximum = profile.budget ?? profile.damage ?? player.projectileDamage;
+        const nextDamage = Math.max(minimum, Math.round(THREE.MathUtils.lerp(
+            minimum, maximum, Math.pow(fraction, player.projectileDamageExponent)
+        )));
+        attackControl.textContent = attackReady ? "Attack · " + nextDamage + " HP" : "Attack";
+    }
+
+    specialButton.textContent = player.specialCharge >= player.specialProfile.maxCharge
+        ? player.specialProfile.name + " · " + getSpecialDamage(player, player.energy / player.maxEnergy) + " HP"
+        : player.specialProfile.name + " · " + Math.floor(100 * player.specialCharge / player.specialProfile.maxCharge) + "%";
+}
+
+//examines the character's existing attack properties to determine its appearance
+function updateCharacterVisuals(character) {
+
+    let color = character.baseColor;
+
+    if (
+        character.pendingTarget !== null ||
+        character.isBarraging ||
+        character.isAreaAttacking
+    ) {
+
+        color = getAttackColor(character);
+
+    } else if (character.recoveryTimer > 0) {
+
+        color = 0x999999;
+    }
+
+    const visual = fighterVisuals.get(character);
+    for (const mesh of visual?.placeholders ?? character.children) {
+        if (mesh.material?.color) mesh.material.color.set(color);
+    }
+}
+
+//lauches projectile
+function launchProjectile(
+    attacker,
+    target,
+    aimPosition = null,
+    options = {}
+) {
+
+    //Prevent attacks after the game is over
+    if (gameOver) return;
+
+    // Use the energy snapshot taken once at attack release.
+    const fraction = THREE.MathUtils.clamp(attacker.attackEnergyFraction, 0, 1);
+    const radius = options.radius ?? THREE.MathUtils.lerp(
+        attacker.projectileMinRadius, attacker.projectileRadius, fraction
+    );
+    const damage = options.damage ?? Math.round(THREE.MathUtils.lerp(
+        attacker.projectileMinDamage, attacker.projectileDamage,
+        Math.pow(fraction, attacker.projectileDamageExponent)
+    ));
+
+    const speed =
+        options.speed ?? attacker.projectileSpeed;
+
+    //Allow custom projectile colors
+    const color = options.color ?? (
+    attacker.controller === "human"
+        ? 0xffff00
+        : 0xff8800
+);
+
+    //Use the configurable radius
+    const projectile = createProjectile(
+        color,
+        radius
+    );
+
+    projectile.radius = radius;
+
+    projectile.position.copy(attacker.position);
+    projectile.position.y = attacker.projectileLaunchHeight;
+
+    projectile.target = target;
+
+    //Use configurable damage
+    projectile.damage = damage;
+
+    //Use the stored position
+    const destination = aimPosition !== null
+        ? aimPosition.clone()
+        : attacker.trackingAttack
+            ? target.position.clone()
+            : attacker.targetPosition.clone();
+
+    destination.y = attacker.projectileLaunchHeight;
+
+    projectile.velocity = destination
+        .sub(projectile.position)
+        .normalize()
+        .multiplyScalar(speed);
+
+    scene.add(projectile);
+
+    projectiles.push(projectile);
+
+    return projectile;
+}
+
+// Allocate one damage budget across the entire volley. Each shot retains 1 HP minimum.
+function getVolleyShotOptions(attacker, count, index) {
+    const fraction = THREE.MathUtils.clamp(attacker.attackEnergyFraction, 0, 1);
+    const budget = Math.max(count, Math.round(THREE.MathUtils.lerp(
+        count, attacker.attackProfiles[attacker.attackType].budget ?? attacker.projectileDamage,
+        Math.pow(fraction, attacker.projectileDamageExponent)
+    )));
+    return {
+        damage: Math.floor(budget / count) + (index < budget % count ? 1 : 0),
+        radius: THREE.MathUtils.lerp(attacker.projectileMinRadius,
+            attacker.projectileRadius, fraction / count)
+    };
+}
+
+function launchSpreadAttack(attacker, target) {
+
+    const center = attacker.trackingAttack
+        ? target.position.clone()
+        : attacker.targetPosition.clone();
+
+    const offsets = attacker.attackProfiles.spread.offsets;
+
+    for (const [index, offset] of offsets.entries()) {
+
+        const aimPosition = center.clone();
+
+        aimPosition.x += offset;
+
+        launchProjectile(
+            attacker,
+            target,
+            aimPosition,
+            getVolleyShotOptions(attacker, offsets.length, index)
+        );
+    }
+}
+
+function launchPredictiveAttack(attacker, target) {
+
+    const aimPosition = target.position.clone();
+
+    let travelTime =
+        attacker.position.distanceTo(
+            target.position
+        ) / attacker.projectileSpeed;
+
+    for (let i = 0; i < 5; i++) {
+
+        aimPosition.x = THREE.MathUtils.clamp(
+            target.position.x +
+            target.velocityX * travelTime,
+            -5,
+            5
+        );
+
+        travelTime =
+            attacker.position.distanceTo(
+                aimPosition
+            ) / attacker.projectileSpeed;
+    }
+
+    launchProjectile(
+        attacker,
+        target,
+        aimPosition
+    );
+}
+
+//Special attack execution and recovery
+function launchSpecialAttack(attacker, target) {
+    const aim = attacker.targetPosition.clone();
+    if (!attacker.explicitAim && attacker.specialProfile.aim === "predictive") {
+        for (let i = 0; i < 5; i++) {
+            const travel = attacker.position.distanceTo(aim) / attacker.specialProfile.speed;
+            aim.x = THREE.MathUtils.clamp(target.position.x + target.velocityX * travel, -5, 5);
+        }
+    }
+    launchProjectile(
+        attacker,
+        target,
+        aim,
+        {
+            radius: THREE.MathUtils.lerp(attacker.specialProfile.minRadius, attacker.specialProfile.radius, attacker.attackEnergyFraction),
+            damage: getSpecialDamage(attacker, attacker.attackEnergyFraction),
+            speed: attacker.specialProfile.speed,
+            color: attacker.specialProfile.projectileColor
+        }
+    );
+}
+
+function startBarrage(
+    attacker,
+    target,
+    pattern = "sequential"
+) {
+
+    attacker.isBarraging = true;
+
+    attacker.barragePattern = pattern;
+
+    const profile = attacker.attackProfiles[attacker.attackType];
+    attacker.barrageCount = pattern === "sweep" ? profile.count : profile.offsets.length;
+    attacker.barrageInterval = profile.interval;
+
+    attacker.barrageRemaining =
+        attacker.barrageCount;
+
+    attacker.barrageTimer = 0;
+
+    attacker.barrageTarget = target;
+
+    attacker.barrageAim =
+        target.position.clone();
+}
+
+
+function updateBarrage(character, delta) {
+
+    if (gameOver) return;
+    if (!character.isBarraging) return;
+
+    character.barrageTimer -= delta;
+
+    while (
+        character.barrageTimer <= 0 &&
+        character.barrageRemaining > 0
+    ) {
+
+        const shotIndex =
+            character.barrageCount -
+            character.barrageRemaining;
+
+        const aimPosition =
+            character.barrageAim.clone();
+
+        if (character.barragePattern === "sweep") {
+
+            const progress =
+                character.barrageCount > 1 ? shotIndex / (character.barrageCount - 1) : 0.5;
+
+            aimPosition.x =
+                character.sweepDirection *
+                (-5 + progress * 10);
+
+        } else {
+
+            const offsets = character.attackProfiles.barrage.offsets;
+
+            aimPosition.x +=
+                offsets[shotIndex % offsets.length];
+        }
+
+        launchProjectile(
+            character,
+            character.barrageTarget,
+            aimPosition,
+            getVolleyShotOptions(character, character.barrageCount, shotIndex)
+        );
+
+        character.barrageRemaining--;
+
+        character.barrageTimer +=
+            character.barrageInterval;
+
+        if (character.barrageRemaining === 0) {
+
+            character.isBarraging = false;
+            character.barrageTarget = null;
+            character.barrageAim = null;
+
+            character.recoveryTimer =
+                character.attackRecovery;
+
+            character.attackTimer =
+                character.attackCooldown;
+        }
+    }
+}
+
+function startAreaAttack(attacker, target) {
+
+    attacker.isAreaAttacking = true;
+    const profile = attacker.attackProfiles.area;
+    const fraction = THREE.MathUtils.clamp(attacker.attackEnergyFraction, 0, 1);
+    attacker.activeAreaRadius = THREE.MathUtils.lerp(profile.minRadius, profile.radius, fraction);
+    attacker.activeAreaDamage = Math.round(THREE.MathUtils.lerp(
+        attacker.projectileMinDamage, profile.damage,
+        Math.pow(fraction, attacker.projectileDamageExponent)
+    ));
+
+    attacker.areaDodgeEvaluated = false;
+
+    attacker.areaTarget = target;
+
+    attacker.areaPosition =
+        target.position.clone();
+
+    attacker.areaTimer =
+        profile.duration;
+
+    const marker = new THREE.Mesh(
+        new THREE.PlaneGeometry(
+            attacker.activeAreaRadius * 2,
+            1.5
+        ),
+        new THREE.MeshBasicMaterial({
+            color: 0xff3333,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false
+        })
+    );
+
+    marker.rotation.x = -Math.PI / 2;
+
+    marker.position.copy(
+        attacker.areaPosition
+    );
+
+    marker.position.y = 0.03;
+
+    scene.add(marker);
+
+    attacker.areaMarker = marker;
+
+    const projectile = createProjectile(
+        0xff8800,
+        0.5
+    );
+
+    projectile.position.copy(
+        attacker.areaPosition
+    );
+
+    projectile.position.y = 5;
+
+    scene.add(projectile);
+
+    attacker.areaProjectile = projectile;
+}
+
+function updateAreaAttack(character, delta) {
+
+    if (gameOver) return;
+    if (!character.isAreaAttacking) return;
+
+    character.areaTimer -= delta;
+
+    const progress = THREE.MathUtils.clamp(
+        1 - character.areaTimer /
+            character.attackProfiles.area.duration,
+        0, 1
+    );
+
+    character.areaProjectile.position.y =
+        5 - progress * 4.5;
+
+    if (character.areaTimer <= 0) {
+
+        const difference = Math.abs(
+            character.areaTarget.position.x -
+            character.areaPosition.x
+        );
+
+        if (difference <= character.activeAreaRadius) {
+
+            applyDamage(
+                character.areaTarget,
+                character.activeAreaDamage
+            );
+        }
+
+        scene.remove(character.areaMarker);
+        scene.remove(character.areaProjectile);
+
+        character.areaMarker.geometry.dispose();
+        character.areaMarker.material.dispose();
+
+        character.areaProjectile.geometry.dispose();
+        character.areaProjectile.material.dispose();
+
+        character.areaMarker = null;
+        character.areaProjectile = null;
+        character.areaTarget = null;
+        character.areaPosition = null;
+
+        character.isAreaAttacking = false;
+
+        character.recoveryTimer =
+            character.attackRecovery;
+
+        character.attackTimer =
+            character.attackCooldown;
+    }
+}
+
+//checks if a charcter was hit
+function checkHit(projectile) {
+
+    const target = projectile.target;
+
+    const dx = Math.abs(
+        projectile.position.x - target.position.x
+    );
+
+    const dz = Math.abs(
+        projectile.position.z - target.position.z
+    );
+
+    //Adjust collision detection for different projectile sizes
+    return (
+        dx <= target.bodyWidth / 2 + projectile.radius &&
+        dz <= target.bodyDepth / 2 + projectile.radius
+    );
+}
+
+// applies damage to a character
+function applyDamage(character, damage) {
+
+
+	damage = Math.round(damage);
+
+    character.health = Math.max(
+        0, character.health - damage
+    );
+
+    if (character.health === 0) {
+    setVisualAction(character, "death", null, true);
+    if (character.controller === "human") {
+        endGame("Defeat!");
+    } else {
+        endGame("Victory!");
+    }
+} else {
+    const v = fighterVisuals.get(character);
+    if (v && character.pendingTarget === null && !v.oneShot) setVisualAction(character, "hit", 0.42, true);
+}
+}
+
+//ends game
+function endGame(message) {
+
+    gameOver = true;
+    // Stop locomotion on the result screen; let the defeated fighter finish its death clip.
+    for (const fighter of [player, opponent]) {
+        fighter.velocityX = 0;
+        if (fighter.health > 0) setVisualAction(fighter, "idle", null, true);
+    }
+    updateHUD();
+
+    updateControls();
+
+    document.getElementById("resultText")
+        .textContent = message;
+
+    document.getElementById("result")
+        .hidden = false;
+}
+
+//removes used projectiles
+function removeProjectile(index) {
+
+    const projectile = projectiles[index];
+
+    scene.remove(projectile);
+
+    projectile.geometry.dispose();
+    projectile.material.dispose();
+
+    projectiles.splice(index, 1);
+}
+
+//stores active projectiles
+const projectiles = [];
+
+//initialzes game over indicator
+let gameOver = true; // paused until the selection screen starts a match
+
+//moves character
+function moveCharacter(character, direction, delta) {
+
+    character.velocityX = 0;
+
+    if (gameOver) return;
+
+    const speed = character.moveSpeed;
+    const previousX = character.position.x;
+
+    character.position.x += direction * speed * delta;
+
+    character.position.x = THREE.MathUtils.clamp(
+        character.position.x, -5, 5
+    );
+
+    if (delta > 0) {
+        character.velocityX =
+            (character.position.x - previousX) / delta;
+    }
+}
+
+// Distant and near fighters have equal apparent scale. Maintain the full
+// 10 m movement lane and fit the arena into the available viewport.
+const camera = new THREE.OrthographicCamera(-5.9, 5.9, 7, -7, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+function cameraFraming(width, height) {
+    const aspect = Math.max(0.1, width / height);
+    const angle = (aspect >= 1.3 ? 24 : 32) * Math.PI / 180;
+    const halfWidthMin = 5.9; // x ±5 plus 0.9 m edge allowance
+    const verticalExtent = 5 * Math.sin(angle) + 0.8 * Math.cos(angle) + 0.5;
+    const safeFraction = Math.max(0.43, Math.min(0.9, (height - 225) / height));
+    const halfHeight = Math.max(halfWidthMin / aspect, verticalExtent / safeFraction);
+    return { angle, halfWidth: halfHeight * aspect, halfHeight };
+}
+
+function resizeGame() {
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
+    const frame = cameraFraming(width, height);
+    camera.left = -frame.halfWidth;
+    camera.right = frame.halfWidth;
+    camera.top = frame.halfHeight;
+    camera.bottom = -frame.halfHeight;
+    // Aim midway between the fighters at half of the standard body height.
+    const targetY = 0.8, distance = 25;
+    camera.position.set(0, targetY + Math.sin(frame.angle) * distance, Math.cos(frame.angle) * distance);
+    camera.lookAt(0, targetY, 0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    renderer.setSize(width, height);
+}
+
+window.addEventListener("resize", resizeGame);
+
+resizeGame();
+
+// Manual aim: the visible line marks the opponent's movement lane.
+const aimLane = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-5, 0.035, opponent.position.z),
+        new THREE.Vector3(5, 0.035, opponent.position.z)
+    ]),
+    new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.65})
+);
+scene.add(aimLane);
+const aimMarker = new THREE.Mesh(
+    new THREE.RingGeometry(0.22, 0.32, 32),
+    new THREE.MeshBasicMaterial({color: 0xffee88, side: THREE.DoubleSide, depthTest: false})
+);
+aimMarker.rotation.x = -Math.PI / 2;
+aimMarker.visible = false;
+scene.add(aimMarker);
+let aimMarkerTimer = 0;
+
+renderer.domElement.addEventListener("pointerdown", event => {
+    if (gameOver || event.button !== 0) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    camera.updateMatrixWorld();
+    // Both lane endpoints have equal camera depth: screen X maps linearly to lane X.
+    const left = new THREE.Vector3(-5, opponent.manualAimHeight, opponent.position.z).project(camera);
+    const right = new THREE.Vector3(5, opponent.manualAimHeight, opponent.position.z).project(camera);
+    const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+    const leftPx = (left.x + 1) * rect.width / 2;
+    const rightPx = (right.x + 1) * rect.width / 2;
+    const laneY = (1 - left.y) * rect.height / 2;
+    const foot = new THREE.Vector3(0, 0, opponent.position.z).project(camera);
+    const head = new THREE.Vector3(0, opponent.bodyHeight + opponent.headHeight, opponent.position.z).project(camera);
+    const tolerance = Math.max(32, Math.abs(foot.y - head.y) * rect.height / 4 + 16);
+    if (Math.abs(py - laneY) > tolerance || px < leftPx - 16 || px > rightPx + 16) return;
+    event.preventDefault();
+    const x = THREE.MathUtils.clamp(-5 + 10 * (px - leftPx) / (rightPx - leftPx), -5, 5);
+    if (startAttack(player, opponent, player.manualAttack, x)) {
+        aimMarker.position.set(x, 0.06, opponent.position.z);
+        aimMarker.visible = true;
+        aimMarkerTimer = 0.65;
+    }
+});
+
+let direction = 0;
+
+let opponentAttackTimer = 0;
+
+function bindMovement(id, value) {
+
+	const button = document.getElementById(id);
+	button.addEventListener("pointerdown", (event) => {
+        if (gameOver) return;
+		event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      direction = value;
+	});
+
+	button.addEventListener("lostpointercapture", () => {
+		if (direction === value) direction = 0;
+	});
+}
+
+bindMovement("left", -1);
+bindMovement("right", 1);
+
+document.getElementById("attack")
+    .addEventListener("pointerdown", (event) => {
+
+        event.preventDefault();
+            startAttack(player, opponent, player.autoAttack);
+
+    });
+
+
+const specialButton =
+    document.getElementById("special");
+
+const attackControl =
+    document.getElementById("attack");
+
+specialButton.addEventListener(
+    "pointerdown",
+    (event) => {
+
+        event.preventDefault();
+
+        startAttack(
+            player,
+            opponent,
+            "special"
+        );
+    }
+);
+
+
+
+// Save only game-specific properties, preserving the Three.js scene objects.
+const groupProperties = new Set(Object.keys(new THREE.Group()));
+function captureFighterState(character) {
+    return freezeDefinition(copyFighterData(Object.fromEntries(Object.entries(character).filter(([key]) =>
+        !groupProperties.has(key)))));
+}
+let initialPlayerState = captureFighterState(player);
+let initialOpponentState = captureFighterState(opponent);
+
+function disposeAreaVisuals(character) {
+    // Remove any remaining area-attack visuals before clearing combat state.
+    for (const key of ["areaMarker", "areaProjectile"]) {
+        const mesh = character[key];
+        if (mesh) {
+            scene.remove(mesh);
+            mesh.geometry.dispose();
+            mesh.material.dispose();
+            character[key] = null;
+        }
+    }
+}
+
+function resetFighter(character, initialState, laneZ) {
+    disposeAreaVisuals(character);
+    for (const key of Object.keys(character)) {
+        if (!groupProperties.has(key) && !Object.hasOwn(initialState, key)) {
+            delete character[key];
+        }
+    }
+    Object.assign(character, copyFighterData(initialState));
+    character.position.set(0, 0, laneZ);
+    resetVisual(character);
+    updateCharacterVisuals(character);
+}
+
+function beginMatch() {
+    direction = 0;
+    opponentAttackTimer = 0;
+    aimMarkerTimer = 0;
+    aimMarker.visible = false;
+    document.getElementById("result").hidden = true;
+    document.getElementById("resultText").textContent = "";
+    selectionOpen = false;
+    document.getElementById("selection").hidden = true;
+    document.body.classList.remove("selecting");
+    gameOver = false;
+    previousTime = performance.now();
+    updateMatchNames();
+    updateHUD();
+    updateControls();
+    renderer.render(scene, camera);
+}
+function restartMatch(event) {
+    if (!gameOver || selectionOpen) return;
+    if (event && event.cancelable) event.preventDefault();
+    while (projectiles.length) removeProjectile(projectiles.length - 1);
+    resetFighter(player, initialPlayerState, MATCH_ROLES.player.laneZ);
+    resetFighter(opponent, initialOpponentState, MATCH_ROLES.opponent.laneZ);
+    beginMatch();
+}
+
+function disposeFighter(fighter) {
+    detachVisual(fighter);
+    disposeAreaVisuals(fighter);
+    scene.remove(fighter);
+    for (const mesh of fighter.children) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+    }
+}
+
+function updateMatchNames() {
+    for (const [role, fighter] of [["player", player], ["opponent", opponent]]) {
+        document.getElementById(role + "Name").textContent =
+            (role === "player" ? "Player" : "Opponent") + " · " + fighter.fighterName;
+        document.getElementById(role + "HealthFill").style.background =
+            player.characterId === opponent.characterId ? (role === "player" ? "#6499ef" : "#ef6666") :
+            "#" + fighter.baseColor.toString(16).padStart(6, "0");
+    }
+}
+
+async function startSelectedMatch() {
+    if (!selectionOpen || loadingMatch || importingAssets) return;
+    loadingMatch = true;
+    const button = document.getElementById("startMatch");
+    const status = document.getElementById("assetStatus");
+    button.disabled = true; button.textContent = "Loading fighters…";
+    document.getElementById("assetPicker").disabled = true;
+    const keys = [...new Set([selectedFighters.player, selectedFighters.opponent])];
+    try {
+        // Load only the selected fighters, sequentially to limit peak memory.
+        // Clear the previous match first; mirror matches share one source asset.
+        while (projectiles.length) removeProjectile(projectiles.length - 1);
+        disposeFighter(player);
+        disposeFighter(opponent);
+        releaseMatchAssets();
+        player = spawnFighter(selectedFighters.player, "player");
+        opponent = spawnFighter(selectedFighters.opponent, "opponent");
+        for (const key of keys) {
+            status.textContent = "Loading " + CHARACTER_ROSTER[key].name + "…";
+            matchAssets.set(key, await loadModel(key));
+        }
+        attachVisual(player, matchAssets.get(player.characterId));
+        attachVisual(opponent, matchAssets.get(opponent.characterId));
+        initialPlayerState = captureFighterState(player);
+        initialOpponentState = captureFighterState(opponent);
+        status.textContent = "Models ready.";
+        beginMatch();
+    } catch (error) {
+        console.error(error);
+        // Do not silently start a placeholder match if a required model is missing.
+        detachVisual(player); detachVisual(opponent); releaseMatchAssets();
+        status.textContent = "Could not load fighters. " + error.message;
+    } finally {
+        loadingMatch = false;
+        button.disabled = false; button.textContent = "Start match";
+        document.getElementById("assetPicker").disabled = false;
+    }
+}
+
+const assetBaseControl = document.getElementById("assetBase");
+try { assetBaseControl.value = localStorage.getItem(ASSET_BASE_KEY) || ""; } catch {}
+assetBaseControl.addEventListener("change", () => {
+    const status = document.getElementById("assetStatus");
+    try {
+        const value = hostedBase() || "";
+        try { localStorage.setItem(ASSET_BASE_KEY, value); } catch {}
+        status.textContent = assetStatusText();
+    } catch (error) { status.textContent = error.message; }
+});
+
+let importingAssets = false;
+document.getElementById("assetPicker").addEventListener("change", async event => {
+    const allowed = new Set(Object.values(CHARACTER_ROSTER).map(d => d.model.toLowerCase()));
+    const files = Array.from(event.target.files).filter(file => allowed.has(file.name.toLowerCase()));
+    const status = document.getElementById("assetStatus");
+    event.target.value = "";
+    if (!files.length) { status.textContent = "No matching GLB filenames were selected."; return; }
+    for (const file of files) localAssets.set(file.name.toLowerCase(), file);
+    if (!document.getElementById("rememberAssets").checked) {
+        status.textContent = assetStatusText(); return;
+    }
+    importingAssets = true;
+    const start = document.getElementById("startMatch");
+    const picker = document.getElementById("assetPicker");
+    picker.disabled = true;
+    start.disabled = true;
+    status.textContent = "Saving imported files locally…";
+    try {
+        for (const file of files) await cacheWrite(file.name.toLowerCase(), file);
+        status.textContent = assetStatusText() + " Saved for future visits to this browser origin.";
+    } catch {
+        status.textContent = assetStatusText() + " This preview could not persist them; they remain usable until it closes.";
+    } finally { importingAssets = false; picker.disabled = false; start.disabled = false; }
+});
+document.getElementById("forgetAssets").addEventListener("click", async () => {
+    if (loadingMatch || importingAssets) return;
+    localAssets.clear();
+    const status = document.getElementById("assetStatus");
+    try { await cacheClear(); status.textContent = "Saved model files cleared."; }
+    catch { status.textContent = "Session imports cleared; persistent storage is unavailable."; }
+});
+
+function renderSelection() {
+    for (const role of ["player", "opponent"]) {
+        const container = document.getElementById(role + "Choices");
+        container.replaceChildren();
+        for (const key of ROSTER_KEYS) {
+            const definition = CHARACTER_ROSTER[key];
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "fighter-option";
+            button.dataset.fighter = key;
+            button.setAttribute("aria-pressed", String(selectedFighters[role] === key));
+            const name = document.createElement("span");
+            name.textContent = definition.name;
+            button.append(name);
+            button.addEventListener("click", () => {
+                if (!selectionOpen || loadingMatch) return;
+                selectedFighters[role] = key;
+                for (const option of container.children) {
+                    option.setAttribute("aria-pressed", String(option.dataset.fighter === key));
+                }
+            });
+            container.append(button);
+        }
+    }
+}
+
+function openSelection() {
+    if (!gameOver || selectionOpen) return;
+    selectionOpen = true;
+    direction = 0;
+    document.getElementById("result").hidden = true;
+    document.body.classList.add("selecting");
+    document.getElementById("selection").hidden = false;
+    document.getElementById("assetStatus").textContent = assetStatusText();
+    renderSelection();
+}
+
+document.getElementById("startMatch").addEventListener("click", startSelectedMatch);
+document.getElementById("changeFighters").addEventListener("click", openSelection);
+renderSelection();
+document.getElementById("assetStatus").textContent = assetStatusText();
+document.getElementById("startMatch").disabled = false;
+
+const restartButton = document.getElementById("restart");
+restartButton.addEventListener("pointerup", restartMatch);
+restartButton.addEventListener("click", restartMatch);
+
+window.addEventListener("keydown", (event) => {
+    if (gameOver) return;
+    if (event.key === "ArrowLeft") direction = -1;
+    if (event.key === "ArrowRight") direction = 1;
+});
+
+window.addEventListener("keyup", (event) => {
+    if (event.key === "ArrowLeft" && direction === -1) {
+        direction = 0;
+    }
+
+    if (event.key === "ArrowRight" && direction === 1) {
+        direction = 0;
+    }
+});
+
+let previousTime = performance.now();
+
+//###ANIMATION LOOP###
+renderer.setAnimationLoop((time) => {
+
+   const delta = Math.min(
+       Math.max(0, (time - previousTime) / 1000), 0.05
+   );
+
+   previousTime = time;
+
+    if (selectionOpen) return;
+    updateAnimatedFighter(player, delta);
+    updateAnimatedFighter(opponent, delta);
+    if (gameOver) {
+        renderer.render(scene, camera);
+        return;
+    }
+	
+	//Update the timers
+
+	player.attackTimer = Math.max(
+   	0, player.attackTimer - delta
+	);
+
+	opponent.attackTimer = Math.max(
+		0, opponent.attackTimer - delta
+	);
+	
+	updateAttack(player, delta);
+	updateAttack(opponent, delta);
+
+    updateEnergy(player, delta);
+    updateEnergy(opponent, delta);
+    updateSpecialCharge(player, delta);
+    updateSpecialCharge(opponent, delta);
+
+
+    updateBarrage(player, delta);
+    updateBarrage(opponent, delta);
+
+    updateAreaAttack(player, delta);
+    updateAreaAttack(opponent, delta);
+    if (gameOver) return;
+
+    //Integrate evasion into the animation loop
+
+    //Update player movement
+    moveCharacter(player, direction, delta);
+
+    //Integrate NPC evasion
+    const opponentDodging =
+        updateOpponentEvasion(delta);
+
+    if (!opponentDodging) {
+
+        updateOpponentMovement(delta);
+
+    } else {
+
+        opponent.movementState = "idle";
+        opponent.movementTimer = 0.5;
+    }
+
+    updateOpponentOffense(delta, opponentDodging);
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+
+		const projectile = projectiles[i];
+
+   	projectile.position.addScaledVector(
+			projectile.velocity, delta
+		);
+
+		if (checkHit(projectile)) {
+
+			applyDamage(
+				projectile.target,
+				projectile.damage
+			);
+
+			removeProjectile(i);
+
+			if (gameOver) break;
+			
+		} else if (
+			Math.abs(projectile.position.z) > 8 ||
+			Math.abs(projectile.position.x) > 6
+		) {
+		
+		removeProjectile(i);
+		
+		}
+	}
+
+    aimMarkerTimer = Math.max(0, aimMarkerTimer - delta);
+    aimMarker.visible = aimMarkerTimer > 0;
+    updateHUD();
+
+	updateCharacterVisuals(player);
+	updateCharacterVisuals(opponent);
+
+    updateControls();
+
+
+	renderer.render(scene, camera);
+
+});
+</script>
+
+</body>
+
+</html>
