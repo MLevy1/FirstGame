@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
-	<title>Game 0.09 — Projectile Feedback Test 1c</title>
+	<title>Family Fight</title>
 	<style>
 		body {
 			margin: 0;
@@ -157,11 +157,6 @@
         #selection .fighter-option[aria-pressed="true"] {
             border: 2px solid #c6d9f6; padding: 10px; background: #31445b;
         }
-        .fighter-swatch { width: 34px; height: 45px; display: grid; flex: 0 0 34px;
-            justify-items: center; align-content: center; gap: 2px; }
-        .fighter-swatch i { display: block; background: var(--fighter-color); }
-        .fighter-swatch i:first-child { width: 13px; height: 13px; border-radius: 2px; }
-        .fighter-swatch i:last-child { width: 24px; height: 26px; border-radius: 2px; }
         .fighter-portrait {
             display: block; width: 52px; height: 52px; flex: 0 0 auto;
             object-fit: cover; border-radius: 7px; border: 1px solid #70829a;
@@ -195,29 +190,16 @@
             .selection-role h2 { margin-bottom: 5px; }
             #selection .fighter-option { min-height: 56px; padding: 5px 3px; flex-direction: row; gap: 4px; font-size: 13px; }
             #selection .fighter-option[aria-pressed="true"] { padding: 4px 2px; }
-            .fighter-swatch { width: 26px; flex-basis: 26px; height: 38px; }
-            .fighter-swatch i:first-child { width: 10px; height: 10px; }
-            .fighter-swatch i:last-child { width: 18px; height: 20px; }
             #selection #startMatch { margin-top: 10px; min-height: 44px; }
         }
         html:has(body.selecting), body.selecting { touch-action: pan-y; }
-        #assetStatus { margin: 10px 0 0; font-size: 13px; color: #b5c9dc; overflow-wrap: anywhere; }
-        #assetPicker { display: block; max-width: 100%; margin-top: 6px; font: 12px Arial, sans-serif; color: #cbd6e5; touch-action: manipulation; }
-        #assetOptions { margin-top: 8px; font-size: 12px; color: #cbd6e5; }
-        #assetOptions summary { cursor: pointer; touch-action: manipulation; }
-        #assetOptions input[type=url] { box-sizing: border-box; display: block; width: 100%; margin-top: 6px; padding: 7px; color: #f4f6fa; background: #263444; border: 1px solid #566579; border-radius: 5px; font: 13px Arial, sans-serif; touch-action: manipulation; user-select: text; -webkit-user-select: text; }
-        #assetOptions label { display: block; margin-top: 8px; }
-        #rememberAssets { touch-action: manipulation; vertical-align: middle; }
-        #forgetAssets { position: static; margin-top: 6px; min-height: 35px; width: auto !important; font-size: 12px !important; padding: 6px 10px !important; }
-        .asset-label { display: block; margin-top: 10px; font-size: 12px; color: #cbd6e5; }
-        #selection .fighter-option { min-height: 48px; }
-        #selection .fighter-option .fighter-swatch { display: none; }
+        #matchStatus { margin: 10px 0 0; font-size: 13px; color: #b5c9dc; overflow-wrap: anywhere; }
+        #matchStatus:empty { display: none; }
+        #matchStatus.error { color: #ffb0a5; }
         #selection #startMatch { margin-top: 12px; }
         @media (max-height: 480px) {
             .selection-panel p { margin-bottom: 6px; }
-            #selection .fighter-option { min-height: 44px; }
-            #assetStatus { margin-top: 5px; }
-            .asset-label { margin-top: 5px; }
+            #matchStatus { margin-top: 5px; }
         }
         /* Responsive arena presentation; gameplay coordinates remain unchanged. */
         html { background: #555555; overflow: hidden; }
@@ -300,46 +282,6 @@
         }
         body.compact-landscape > :is(#attack, #special) { font-size: 12px; }
         body.compact-landscape > :is(#left, #right) { font-size: 25px; }
-        /* Optional camera laboratory: a compact overlay, absent from normal gameplay. */
-        #tuneToggle {
-            position: absolute; bottom: calc(var(--control-size) + 20px);
-            left: 50%; transform: translateX(-50%); width: auto; height: 36px;
-            padding: 0 13px; font: bold 12px Arial, sans-serif; border-radius: 8px;
-            background: #202833ed; border-color: #bac8d9; z-index: 21;
-            touch-action: manipulation; white-space: nowrap;
-        }
-        body.compact-landscape #tuneToggle { bottom: 6px; height: 32px; }
-        body.selecting #tuneToggle, body.selecting #tunePanel { display: none !important; }
-        body.tuning-open > :is(#left,#right,#special,#attack) { pointer-events: none; opacity: .6; }
-        #tunePanel {
-            position: absolute; z-index: 22; right: 8px; bottom: calc(var(--control-size) + 62px);
-            width: min(305px, calc(var(--game-width, 100vw) - 16px));
-            max-height: max(100px, calc(var(--game-height, 100dvh) - var(--control-size) - 82px));
-            box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
-            padding: 12px; color: #f4f6fa; background: #17202aef;
-            border: 1px solid #69788b; border-radius: 12px;
-            font: 13px Arial, sans-serif; touch-action: pan-y;
-        }
-        body.compact-landscape #tunePanel { bottom: 44px; max-height: max(100px, calc(var(--game-height) - 52px)); }
-        #tunePanel * { touch-action: pan-y; }
-        #tunePanel .tune-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-        #tunePanel h2 { margin: 0; font-size: 15px; }
-        #tunePanel .tune-note { margin: 5px 0 8px; color: #bbc9db; font-size: 11px; line-height: 1.3; }
-        #tunePanel .tune-row { display: block; margin: 6px 0; }
-        #tunePanel .tune-label { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
-        #tunePanel output { font-variant-numeric: tabular-nums; color: #c6e2ff; white-space: nowrap; }
-        #tunePanel input[type=range] { display: block; width: 100%; margin: 2px 0 0; height: 25px; accent-color: #9ecaff; touch-action: none; }
-        #tunePanel input[type=checkbox] { accent-color: #9ecaff; touch-action: manipulation; }
-        #tunePanel .tune-check { display: flex; align-items: center; gap: 7px; margin: 7px 0; min-height: 28px; }
-        #tunePanel button {
-            position: static; width: auto; height: auto; min-height: 32px; padding: 6px 9px;
-            font: bold 12px Arial, sans-serif; border-radius: 6px; border-color: #748499;
-            background: #334356; touch-action: manipulation;
-        }
-        #tunePanel .tune-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
-        #tuneEffective { margin: 7px 0 0; color: #d2e2f6; font-size: 11px; line-height: 1.3; }
-        #tuneCopyStatus { margin: 5px 0 0; color: #c6e2ff; font-size: 11px; }
-    
         #combatFeedback { position:fixed; inset:0; pointer-events:none; z-index:12; overflow:hidden; }
         body.selecting #combatFeedback { display:none; }
         .shot-reticle { position:absolute; width:26px; height:26px; border:2px solid currentColor;
@@ -362,8 +304,8 @@
     <div id="combatFeedback" aria-hidden="true"></div>
     <main id="selection" aria-labelledby="selectionTitle">
         <div class="selection-panel">
-            <h1 id="selectionTitle">Choose your fighters</h1>
-            <p>Projectile Feedback Test 1c · Choose an animated fighter for each side.</p>
+            <h1 id="selectionTitle">Family Fight</h1>
+            <p>Choose your fighter and opponent.</p>
             <div class="selection-grid">
                 <section class="selection-role" aria-labelledby="playerChoiceTitle">
                     <h2 id="playerChoiceTitle">Your fighter</h2>
@@ -374,16 +316,7 @@
                     <div id="opponentChoices" class="fighter-options"></div>
                 </section>
             </div>
-            <p id="assetStatus" role="status">Models load when you start the match.</p>
-            <label class="asset-label" for="assetPicker">Local GLB files (if needed)</label>
-            <input id="assetPicker" type="file" accept=".glb,model/gltf-binary,application/octet-stream" multiple>
-            <details id="assetOptions">
-                <summary>Asset loading options</summary>
-                <label><input id="rememberAssets" type="checkbox" checked> Remember imported GLBs on this device, if supported</label>
-                <label for="assetBase">Hosted asset folder URL (optional)</label>
-                <input id="assetBase" type="url" inputmode="url" placeholder="https://example.com/game/" autocomplete="off" spellcheck="false">
-                <button id="forgetAssets" type="button">Clear saved model files</button>
-            </details>
+            <p id="matchStatus" role="status" aria-live="polite"></p>
             <button id="startMatch" type="button" disabled>Start match</button>
         </div>
     </main>
@@ -421,67 +354,6 @@
             <div class="hud-label"><span><span class="hud-full">Special</span><span class="hud-short" aria-label="Special">SP</span></span><span id="opponentSpecial">Ready</span></div>
         </div>
     </div>
-
-    <button type="button" id="tuneToggle" aria-expanded="false" aria-controls="tunePanel">Tuning</button>
-    <aside id="tunePanel" hidden aria-label="Live camera tuning">
-        <div class="tune-top"><h2>Camera &amp; collision</h2><button id="tuneClose" type="button">Resume</button></div>
-        <p class="tune-note">Match paused. Camera and collision settings are saved separately by screen orientation.</p>
-        <label class="tune-row" for="tune-angle">
-            <span class="tune-label"><span>Camera angle</span><output id="value-angle"></output></span>
-            <input id="tune-angle" type="range" min="1" max="65" step="1" value="10">
-        </label>
-        <label class="tune-row" for="tune-divisor">
-            <span class="tune-label"><span>Target visible width</span><output id="value-divisor"></output></span>
-            <input id="tune-divisor" type="range" min="5" max="22" step="0.1" value="13">
-        </label>
-        <label class="tune-row" for="tune-zoom">
-            <span class="tune-label"><span>Zoom multiplier</span><output id="value-zoom"></output></span>
-            <input id="tune-zoom" type="range" min="0.5" max="2.5" step="0.05" value="1">
-        </label>
-        <label class="tune-row" for="tune-characterScale">
-            <span class="tune-label"><span>Character size</span><output id="value-characterScale"></output></span>
-            <input id="tune-characterScale" type="range" min="0.7" max="4.5" step="0.05" value="1.7">
-        </label>
-        <label class="tune-row" for="tune-clearance">
-            <span class="tune-label"><span>Animation headroom</span><output id="value-clearance"></output></span>
-            <input id="tune-clearance" type="range" min="1" max="2" step="0.05" value="1">
-        </label>
-        <label class="tune-row" for="tune-hudMargin">
-            <span class="tune-label"><span>HUD / control clearance</span><output id="value-hudMargin"></output></span>
-            <input id="tune-hudMargin" type="range" min="0" max="100" step="5" value="0">
-        </label>
-        <label class="tune-row" for="tune-sideMargin">
-            <span class="tune-label"><span>Side margins</span><output id="value-sideMargin"></output></span>
-            <input id="tune-sideMargin" type="range" min="0" max="20" step="1" value="0">
-        </label>
-        <label class="tune-row" for="tune-verticalOffset">
-            <span class="tune-label"><span>Vertical position</span><output id="value-verticalOffset"></output></span>
-            <input id="tune-verticalOffset" type="range" min="-30" max="30" step="1" value="0">
-        </label>
-        <label class="tune-check"><input id="tune-fit" type="checkbox" checked> Keep fighters in frame</label>
-        <p id="tuneEffective" aria-live="polite"></p>
-        <h2 style="border-top:1px solid #526175;padding-top:9px;margin-top:10px">Collision experiment</h2>
-        <label class="tune-row" for="tune-bodyFit">
-            <span class="tune-label"><span>Body hitbox size</span><output id="value-bodyFit"></output></span>
-            <input id="tune-bodyFit" type="range" min="0.2" max="1.2" step="0.05" value="0.75">
-        </label>
-        <label class="tune-row" for="tune-projectileSize">
-            <span class="tune-label"><span>Near projectile size</span><output id="value-projectileSize"></output></span>
-            <input id="tune-projectileSize" type="range" min="0.5" max="2" step="0.05" value="1">
-        </label>
-        <label class="tune-row" for="tune-farRatio">
-            <span class="tune-label"><span>Far projectile size</span><output id="value-farRatio"></output></span>
-            <input id="tune-farRatio" type="range" min="0.2" max="1" step="0.05" value="0.55">
-        </label>
-        <label class="tune-check"><input id="tune-collisionDebug" type="checkbox"> Show fighter hitboxes</label>
-        <p class="tune-note">Hitboxes are approximate body volumes, not individual limbs. Projectile size changes affect collision. This is a balance experiment.</p>
-        <div class="tune-actions">
-            <button id="tuneReset" type="button">Reset target layout</button>
-            <button id="tuneOriginal" type="button">Safe framing</button>
-            <button id="tuneCopy" type="button">Copy settings</button>
-        </div>
-        <p id="tuneCopyStatus" role="status"></p>
-    </aside>
 
 	<div id="result" hidden>
 		<h1 id="resultText"></h1>
@@ -716,46 +588,19 @@ const MATCH_ROLES = freezeDefinition({
 let selectedFighters = { player: "ml1", opponent: "noah" };
 let selectionOpen = true;
 let loadingMatch = false;
-const localAssets = new Map();
 const glbLoader = new GLTFLoader();
 const fighterVisuals = new WeakMap();
-// Camera and experimental collision tuning; movement limits are unchanged.
-const TUNING_STORAGE_KEY = "family-fight-camera-tuning-v2";
+// Approved responsive presentation profiles. Shared by camera, animation and collision.
 const portraitTarget = { angle:20, divisor:10.3, zoom:1, characterScale:3.75, clearance:1,
     hudMargin:0, sideMargin:0, verticalOffset:-12, fit:false };
 const landscapeTarget = { angle:11, divisor:6, zoom:.5, characterScale:2.75, clearance:1.1,
     hudMargin:0, sideMargin:0, verticalOffset:-14, fit:false };
-const TUNING_DEFAULTS = {portrait:portraitTarget, landscape:landscapeTarget, wide:landscapeTarget};
-function freshTuning() {
-    return Object.fromEntries(Object.entries(TUNING_DEFAULTS).map(([mode,p])=>[mode,{...p, bodyFit:.75, projectileSize:1, farRatio:.55, collisionDebug:false}]));
-}
-function boundedNumber(value, min, max, fallback) {
-    return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
-}
-function loadTuning() {
-    const t = freshTuning();
-    try {
-        const saved = JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || "null");
-        for (const mode of ["landscape","wide","portrait"]) {
-            const profile = saved?.[mode];
-            if (!profile || typeof profile !== "object") continue;
-            for (const [key,min,max] of [["angle",1,65],["divisor",5,22],["zoom",.5,2.5],["characterScale",.7,4.5],["clearance",1,2],["hudMargin",0,100],["sideMargin",0,20],["verticalOffset",-30,30],["bodyFit",.2,1.2],["projectileSize",.5,2],["farRatio",.2,1]]) {
-                t[mode][key] = boundedNumber(profile[key], min, max, t[mode][key]);
-            }
-            if (typeof profile.fit === "boolean") t[mode].fit = profile.fit;
-            if (typeof profile.collisionDebug === "boolean") t[mode].collisionDebug = profile.collisionDebug;
-        }
-    } catch (_) {}
-    return t;
-}
-let cameraTuning = loadTuning();
-let tuningMode = "portrait";
-let tuningOpen = false;
-let lastTuningFrame = null;
-function currentTuning() { return cameraTuning[tuningMode]; }
-function saveTuning() {
-    try { localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify(cameraTuning)); } catch (_) {}
-}
+const PRESENTATION_PROFILES = freezeDefinition(Object.fromEntries(
+    Object.entries({portrait:portraitTarget, landscape:landscapeTarget, wide:landscapeTarget})
+        .map(([mode,p])=>[mode,{...p, bodyFit:.75, projectileSize:1, farRatio:.55}])
+));
+let presentationMode = "portrait";
+function currentPresentation() { return PRESENTATION_PROFILES[presentationMode]; }
 let matchAssets = new Map();
 
 function disposeResources(roots) {
@@ -772,99 +617,6 @@ function disposeResources(roots) {
     for (const t of textures) t.dispose();
     for (const g of geometries) g.dispose();
     for (const skeleton of skeletons) skeleton.dispose();
-}
-
-// Uploaded assets may be remembered in origin-local browser storage. Koder's
-// about:blank preview can deny both local file resolution and persistent storage;
-// never assume access to the iPad filesystem or silently publish the GLBs.
-const ASSET_DB_NAME = "FamilyFightGLBAssets";
-const ASSET_STORE_NAME = "models";
-const ASSET_BASE_KEY = "familyFight.assetBase";
-let cacheDBPromise = null;
-let cacheAvailable = null;
-
-function openAssetDB() {
-    if (cacheDBPromise) return cacheDBPromise;
-    cacheDBPromise = new Promise((resolve, reject) => {
-        try {
-            const request = indexedDB.open(ASSET_DB_NAME, 1);
-            const timer = setTimeout(() => reject(new Error("Local cache unavailable")), 2500);
-            request.onupgradeneeded = () => {
-                if (!request.result.objectStoreNames.contains(ASSET_STORE_NAME))
-                    request.result.createObjectStore(ASSET_STORE_NAME);
-            };
-            request.onsuccess = () => { clearTimeout(timer); resolve(request.result); };
-            request.onerror = () => { clearTimeout(timer); reject(request.error); };
-            request.onblocked = () => { clearTimeout(timer); reject(new Error("Local cache blocked")); };
-        } catch (error) { reject(error); }
-    }).then(db => { cacheAvailable = true; return db; }, error => {
-        cacheAvailable = false; throw error;
-    });
-    return cacheDBPromise;
-}
-
-async function cacheRead(name) {
-    try {
-        const db = await openAssetDB();
-        return await new Promise((resolve, reject) => {
-            const tx = db.transaction(ASSET_STORE_NAME, "readonly");
-            const request = tx.objectStore(ASSET_STORE_NAME).get(name);
-            request.onsuccess = () => resolve(request.result || null);
-            request.onerror = () => reject(request.error);
-            tx.onabort = () => reject(tx.error);
-        });
-    } catch { return null; }
-}
-
-async function cacheWrite(name, file) {
-    const db = await openAssetDB();
-    await new Promise((resolve, reject) => {
-        const tx = db.transaction(ASSET_STORE_NAME, "readwrite");
-        tx.objectStore(ASSET_STORE_NAME).put(file, name);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-    });
-}
-
-async function cacheClear() {
-    const db = await openAssetDB();
-    await new Promise((resolve, reject) => {
-        const tx = db.transaction(ASSET_STORE_NAME, "readwrite");
-        tx.objectStore(ASSET_STORE_NAME).clear();
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-    });
-}
-
-function hostedBase() {
-    const raw = document.getElementById("assetBase").value.trim();
-    if (!raw) return null;
-    const url = new URL(raw);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
-        throw new Error("Use an HTTP(S) asset-folder URL.");
-    url.search = ""; url.hash = "";
-    if (!url.pathname.endsWith("/")) url.pathname += "/";
-    return url.href;
-}
-
-function siblingURL(filename) {
-    try {
-        const base = new URL(document.baseURI);
-        // about:blank and data: documents have no addressable sibling files.
-        if (!["http:", "https:", "file:"].includes(base.protocol)) return null;
-        return new URL(encodeURIComponent(filename), base).href;
-    } catch { return null; }
-}
-
-function assetStatusText() {
-    if (localAssets.size) return localAssets.size + " of 4 GLBs imported for this session.";
-    if (document.getElementById("assetBase").value.trim())
-        return "Models will load from the hosted asset folder.";
-    if (!siblingURL("probe.glb"))
-        return "This preview has no accessible folder URL. Start match will try saved GLBs; otherwise import files or set a hosted folder.";
-    return "Models load automatically from the HTML folder when you start a match.";
 }
 
 // Lift dark textured surfaces regardless of their facing direction.
@@ -890,27 +642,8 @@ function applyCharacterLighting(model) {
 
 async function loadModel(key) {
     const def = CHARACTER_ROSTER[key];
-    const name = def.model.toLowerCase();
-    const picked = localAssets.get(name);
-    let gltf;
-    if (picked) {
-        gltf = await glbLoader.parseAsync(await picked.arrayBuffer(), "");
-    } else {
-        // An explicit hosted folder overrides the document folder. Do not try
-        // stale cache before fresh hosted files, which may be revised in Blender.
-        const explicit = hostedBase();
-        const url = explicit ? new URL(encodeURIComponent(def.model), explicit).href : siblingURL(def.model);
-        let networkError = null;
-        if (url) {
-            try { gltf = await glbLoader.loadAsync(url); }
-            catch (error) { networkError = error; }
-        }
-        if (!gltf) {
-            const saved = document.getElementById("rememberAssets").checked ? await cacheRead(name) : null;
-            if (saved) gltf = await glbLoader.parseAsync(await saved.arrayBuffer(), "");
-            else throw new Error(def.name + ": " + (networkError ? "could not read the model URL." : "no accessible model folder.") + " Select " + def.model + " or set a hosted folder.");
-        }
-    }
+    const url = new URL(encodeURIComponent(def.model), document.baseURI).href;
+    const gltf = await glbLoader.loadAsync(url);
     if (!gltf.scene || !gltf.animations?.length) {
         if (gltf.scene) disposeResources([gltf.scene]);
         throw new Error(def.name + ": file contains no animated scene.");
@@ -951,9 +684,9 @@ function attachVisual(fighter, gltf) {
     const anchor = new THREE.Group(), offset = new THREE.Group();
     offset.position.set(-center.x, -bounds.min.y, -center.z);
     offset.add(model); anchor.add(offset);
-    // Test build uses a shared height to preserve the placeholder combat scale.
+    // Use a shared height to preserve the combat scale.
     const baseScale = (fighter.bodyHeight + fighter.headHeight) / size.y;
-    anchor.scale.setScalar(baseScale * currentTuning().characterScale);
+    anchor.scale.setScalar(baseScale * currentPresentation().characterScale);
     anchor.rotation.y = fighter.controller === "human" ? Math.PI : 0;
     model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
     const clips = {};
@@ -1171,7 +904,7 @@ function createCharacter(definition) {
 //creates projectile
 // Low-poly projectiles, constructed once and shared by all flying instances.
 // Each template is centred inside a unit bounding sphere; collision radius
-// and energy / depth scaling therefore stay exactly as in Collision Test 1.
+// and energy / depth scaling stay consistent with the collision rules.
 const projectileTemplates = new Map();
 function buildProjectileTemplate(kind) {
     const model = new THREE.Group();
@@ -1353,7 +1086,7 @@ function initializeOpponent(fighter) {
 
     fighter.lastAttackType = null;
 
-    // Experimental offensive AI tuning.
+    // Offensive AI runtime state.
     fighter.lastDecision = "None";
     fighter.dodgeCount = 0;
     fighter.normalAttackCount = 0;
@@ -2004,7 +1737,7 @@ function releaseHandOffset(attacker, target) {
     const visual = fighterVisuals.get(attacker);
     if (!visual) return new THREE.Vector3(0, attacker.projectileLaunchHeight, 0);
     attacker.updateMatrixWorld(true);
-    const scale = currentTuning().characterScale;
+    const scale = currentPresentation().characterScale;
     const forward = Math.sign(target.position.z - attacker.position.z);
     const candidates = [];
     for (const side of ["left","right"]) {
@@ -2029,12 +1762,12 @@ function releaseHandOffset(attacker, target) {
 // The near lane faces the camera at z=+5. Orthographic framing remains
 // stable, but the projectile has a configurable depth-dependent visual size.
 function projectileDepthScale(z) {
-    const profile = currentTuning();
+    const profile = currentPresentation();
     const near = THREE.MathUtils.clamp((z + 5) / 10, 0, 1);
     return profile.projectileSize * THREE.MathUtils.lerp(profile.farRatio, 1, near);
 }
 function bodyCollisionRadii(fighter) {
-    const p = currentTuning();
+    const p = currentPresentation();
     const factor = p.characterScale * p.bodyFit;
     return {x:fighter.bodyWidth*.5*factor, z:fighter.bodyDepth*.5*factor,
         height:(fighter.bodyHeight + fighter.headHeight)*p.characterScale};
@@ -2044,7 +1777,7 @@ function bodyCollisionRadii(fighter) {
 function syncProjectileVisual(projectile) {
     const p = projectile.simPosition;
     const t = THREE.MathUtils.clamp((p.z-projectile.launchZ)/(projectile.targetZ-projectile.launchZ || 1),0,1);
-    const scale = currentTuning().characterScale;
+    const scale = currentPresentation().characterScale;
     const offsetWeight = 1-t;
     projectile.position.set(
         p.x + projectile.releaseOffset.x*scale*offsetWeight,
@@ -2379,7 +2112,7 @@ function startAreaAttack(attacker, target) {
 }
 
 function areaDropHeight(target) {
-    return Math.max(5, (target.bodyHeight+target.headHeight)*currentTuning().characterScale+1.0);
+    return Math.max(5, (target.bodyHeight+target.headHeight)*currentPresentation().characterScale+1.0);
 }
 function updateAreaAttack(character, delta) {
 
@@ -2549,7 +2282,7 @@ function screenPoint(x,y,z,rect) {
         visible:Math.abs(feedbackPoint.x)<=1 && Math.abs(feedbackPoint.y)<=1 && Math.abs(feedbackPoint.z)<=1};
 }
 function positionShotReticle(marker,rect) {
-    const p=screenPoint(marker.x,marker.height*currentTuning().characterScale,marker.z,rect);
+    const p=screenPoint(marker.x,marker.height*currentPresentation().characterScale,marker.z,rect);
     marker.element.hidden=!p.visible;
     if (p.visible) {
         marker.element.style.left=p.x+"px";
@@ -2583,7 +2316,7 @@ function triggerHitFeedback(fighter,damage) {
 }
 function positionDamagePop(pop,rect) {
     const f=pop.fighter;
-    const height=(f.bodyHeight+f.headHeight)*currentTuning().characterScale*.90;
+    const height=(f.bodyHeight+f.headHeight)*currentPresentation().characterScale*.90;
     const p=screenPoint(f.position.x,height,f.position.z,rect);
     const x=THREE.MathUtils.clamp(p.x,rect.left+47,rect.right-47);
     const y=THREE.MathUtils.clamp(p.y-16-pop.age*48-pop.offset,rect.top+18,rect.bottom-22);
@@ -2629,26 +2362,6 @@ function markPassedShot(projectile) {
         removeShotReticle(projectile);
     }
 }
-const collisionDebugMeshes = [0x76dfff,0xff9a8a].map(color=>{
-    const volume = new THREE.CylinderGeometry(.5,.5,1,24,1,true);
-    const edges = new THREE.EdgesGeometry(volume, 8);
-    volume.dispose();
-    const mesh = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
-        color, transparent:true, opacity:.85, depthTest:false, depthWrite:false
-    }));
-    mesh.visible=false; mesh.renderOrder=30; scene.add(mesh); return mesh;
-});
-function updateCollisionDebug() {
-    const enabled = currentTuning().collisionDebug && !selectionOpen;
-    for (const [i,fighter] of [player,opponent].entries()) {
-        const mesh=collisionDebugMeshes[i]; mesh.visible=enabled;
-        if (!enabled) continue;
-        const body=bodyCollisionRadii(fighter);
-        mesh.position.copy(fighter.position); mesh.position.y+=body.height*.5;
-        mesh.scale.set(body.x*2,body.height,body.z*2);
-    }
-}
-
 //initialzes game over indicator
 let gameOver = true; // paused until the selection screen starts a match
 
@@ -2687,7 +2400,7 @@ function cameraFraming(width, height, area, landscape) {
     const usableWidth = Math.max(1, area.right - area.left);
     const usableHeight = Math.max(1, area.bottom - area.top);
     const mode = landscape ? "landscape" : width / height >= 1.3 ? "wide" : "portrait";
-    const p = cameraTuning[mode];
+    const p = PRESENTATION_PROFILES[mode];
     const angle = p.angle * Math.PI / 180;
     const characterScale = p.characterScale;
     const widthScale = usableWidth / p.divisor;
@@ -2704,7 +2417,7 @@ function cameraFraming(width, height, area, landscape) {
     const requestedCenter = (area.top + area.bottom) / 2
         + usableHeight * p.verticalOffset / 100;
     // Clamp vertical shifts to the free fitted area; with fit disabled the
-    // requested shift is intentionally unrestricted for visual experiments.
+    // requested shift follows the approved presentation profile.
     const verticalSpace = p.fit ? Math.max(1, 2 * Math.min(requestedCenter-area.top, area.bottom-requestedCenter)) : usableHeight;
     const fitScale = Math.min(usableWidth / minWidth, verticalSpace / (high - low));
     const scale = p.fit ? Math.min(desiredScale, fitScale) : desiredScale;
@@ -2731,10 +2444,10 @@ function resizeGame() {
     const hudBottom = Math.max(...[...document.querySelectorAll(".fighter-hud")].map(el => el.getBoundingClientRect().bottom));
     const controlsTop = Math.min(...["left", "right", "attack", "special"].map(id => document.getElementById(id).getBoundingClientRect().top));
     const mode = landscape ? "landscape" : width / height >= 1.3 ? "wide" : "portrait";
-    const changedMode = tuningMode !== mode;
-    tuningMode = mode;
-    const hudFraction = currentTuning().hudMargin / 100;
-    const side = width * currentTuning().sideMargin / 100;
+    const changedMode = presentationMode !== mode;
+    presentationMode = mode;
+    const hudFraction = currentPresentation().hudMargin / 100;
+    const side = width * currentPresentation().sideMargin / 100;
     const top = Math.min(height * .49, Math.max(0, (hudBottom + 4) * hudFraction));
     const bottom = Math.max(top + 1, height - Math.max(0, height - controlsTop + 4) * hudFraction);
     const area = { left: side, right: width - side, top, bottom };
@@ -2749,12 +2462,7 @@ function resizeGame() {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     renderer.setSize(width, height);
-    lastTuningFrame = frame;
-    if (changedMode) {
-        refreshPresentationScale();
-        syncTuningPanel();
-    }
-    updateTuningReadout();
+    if (changedMode) refreshPresentationScale();
 }
 
 let resizePending = false;
@@ -2786,19 +2494,19 @@ scene.add(aimMarker);
 let aimMarkerTimer = 0;
 
 renderer.domElement.addEventListener("pointerdown", event => {
-    if (gameOver || tuningOpen || event.button !== 0) return;
+    if (gameOver || event.button !== 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     camera.updateMatrixWorld();
     // Both lane endpoints have equal camera depth: screen X maps linearly to lane X.
-    const left = new THREE.Vector3(-5, opponent.manualAimHeight * currentTuning().characterScale, opponent.position.z).project(camera);
-    const right = new THREE.Vector3(5, opponent.manualAimHeight * currentTuning().characterScale, opponent.position.z).project(camera);
+    const left = new THREE.Vector3(-5, opponent.manualAimHeight * currentPresentation().characterScale, opponent.position.z).project(camera);
+    const right = new THREE.Vector3(5, opponent.manualAimHeight * currentPresentation().characterScale, opponent.position.z).project(camera);
     const px = event.clientX - rect.left;
     const py = event.clientY - rect.top;
     const leftPx = (left.x + 1) * rect.width / 2;
     const rightPx = (right.x + 1) * rect.width / 2;
     const laneY = (1 - left.y) * rect.height / 2;
     const foot = new THREE.Vector3(0, 0, opponent.position.z).project(camera);
-    const head = new THREE.Vector3(0, (opponent.bodyHeight + opponent.headHeight) * currentTuning().characterScale, opponent.position.z).project(camera);
+    const head = new THREE.Vector3(0, (opponent.bodyHeight + opponent.headHeight) * currentPresentation().characterScale, opponent.position.z).project(camera);
     const footY = (1-foot.y)*rect.height/2, headY = (1-head.y)*rect.height/2;
     const topY = Math.min(footY,headY)-20, bottomY = Math.max(footY,headY)+20;
     if (py < topY || py > bottomY || px < leftPx - 16 || px > rightPx + 16) return;
@@ -2919,7 +2627,6 @@ function beginMatch() {
     updateHUD();
     updateControls();
     resizeGame();
-    updateCollisionDebug();
     renderer.render(scene, camera);
 }
 function restartMatch(event) {
@@ -2952,12 +2659,12 @@ function updateMatchNames() {
 }
 
 async function startSelectedMatch() {
-    if (!selectionOpen || loadingMatch || importingAssets) return;
+    if (!selectionOpen || loadingMatch) return;
     loadingMatch = true;
     const button = document.getElementById("startMatch");
-    const status = document.getElementById("assetStatus");
+    const status = document.getElementById("matchStatus");
+    status.classList.remove("error");
     button.disabled = true; button.textContent = "Loading fighters…";
-    document.getElementById("assetPicker").disabled = true;
     const keys = [...new Set([selectedFighters.player, selectedFighters.opponent])];
     try {
         // Load only the selected fighters, sequentially to limit peak memory.
@@ -2976,7 +2683,7 @@ async function startSelectedMatch() {
         attachVisual(opponent, matchAssets.get(opponent.characterId));
         initialPlayerState = captureFighterState(player);
         initialOpponentState = captureFighterState(opponent);
-        status.textContent = "Models ready.";
+        status.textContent = "";
         beginMatch();
     } catch (error) {
         console.error(error);
@@ -2987,56 +2694,13 @@ async function startSelectedMatch() {
         selectionOpen = true;
         document.getElementById("selection").hidden = false;
         document.body.classList.add("selecting");
-        status.textContent = "Could not load fighters. " + error.message;
+        status.classList.add("error");
+        status.textContent = "Could not load the fighters. Check your connection and try again.";
     } finally {
         loadingMatch = false;
         button.disabled = false; button.textContent = "Start match";
-        document.getElementById("assetPicker").disabled = false;
     }
 }
-
-const assetBaseControl = document.getElementById("assetBase");
-try { assetBaseControl.value = localStorage.getItem(ASSET_BASE_KEY) || ""; } catch {}
-assetBaseControl.addEventListener("change", () => {
-    const status = document.getElementById("assetStatus");
-    try {
-        const value = hostedBase() || "";
-        try { localStorage.setItem(ASSET_BASE_KEY, value); } catch {}
-        status.textContent = assetStatusText();
-    } catch (error) { status.textContent = error.message; }
-});
-
-let importingAssets = false;
-document.getElementById("assetPicker").addEventListener("change", async event => {
-    const allowed = new Set(Object.values(CHARACTER_ROSTER).map(d => d.model.toLowerCase()));
-    const files = Array.from(event.target.files).filter(file => allowed.has(file.name.toLowerCase()));
-    const status = document.getElementById("assetStatus");
-    event.target.value = "";
-    if (!files.length) { status.textContent = "No matching GLB filenames were selected."; return; }
-    for (const file of files) localAssets.set(file.name.toLowerCase(), file);
-    if (!document.getElementById("rememberAssets").checked) {
-        status.textContent = assetStatusText(); return;
-    }
-    importingAssets = true;
-    const start = document.getElementById("startMatch");
-    const picker = document.getElementById("assetPicker");
-    picker.disabled = true;
-    start.disabled = true;
-    status.textContent = "Saving imported files locally…";
-    try {
-        for (const file of files) await cacheWrite(file.name.toLowerCase(), file);
-        status.textContent = assetStatusText() + " Saved for future visits to this browser origin.";
-    } catch {
-        status.textContent = assetStatusText() + " This preview could not persist them; they remain usable until it closes.";
-    } finally { importingAssets = false; picker.disabled = false; start.disabled = false; }
-});
-document.getElementById("forgetAssets").addEventListener("click", async () => {
-    if (loadingMatch || importingAssets) return;
-    localAssets.clear();
-    const status = document.getElementById("assetStatus");
-    try { await cacheClear(); status.textContent = "Saved model files cleared."; }
-    catch { status.textContent = "Session imports cleared; persistent storage is unavailable."; }
-});
 
 function renderSelection() {
     for (const role of ["player", "opponent"]) {
@@ -3073,7 +2737,6 @@ function renderSelection() {
 }
 
 function openSelection() {
-    setTuningOpen(false);
     if (!gameOver || selectionOpen) return;
     selectionOpen = true;
     clearCombatFeedback();
@@ -3081,14 +2744,14 @@ function openSelection() {
     document.getElementById("result").hidden = true;
     document.body.classList.add("selecting");
     document.getElementById("selection").hidden = false;
-    document.getElementById("assetStatus").textContent = assetStatusText();
+    document.getElementById("matchStatus").textContent = "";
+    document.getElementById("matchStatus").classList.remove("error");
     renderSelection();
 }
 
 document.getElementById("startMatch").addEventListener("click", startSelectedMatch);
 document.getElementById("changeFighters").addEventListener("click", openSelection);
 renderSelection();
-document.getElementById("assetStatus").textContent = assetStatusText();
 document.getElementById("startMatch").disabled = false;
 
 const restartButton = document.getElementById("restart");
@@ -3096,7 +2759,7 @@ restartButton.addEventListener("pointerup", restartMatch);
 restartButton.addEventListener("click", restartMatch);
 
 window.addEventListener("keydown", (event) => {
-    if (gameOver || tuningOpen) return;
+    if (gameOver) return;
     if (event.key === "ArrowLeft") direction = -1;
     if (event.key === "ArrowRight") direction = 1;
 });
@@ -3111,104 +2774,13 @@ window.addEventListener("keyup", (event) => {
     }
 });
 
-const tuneFields = ["angle","divisor","zoom","characterScale","clearance","hudMargin","sideMargin","verticalOffset","bodyFit","projectileSize","farRatio"];
-function tuneValue(key) {
-    return currentTuning()[key];
-}
-function tuneFormat(key, value) {
-    if (key === "angle") return value + "°";
-    if (key === "divisor") return value.toFixed(1) + " m";
-    if (["hudMargin","sideMargin","verticalOffset"].includes(key)) return value + "%";
-    return value.toFixed(2) + "×";
-}
-function syncTuningPanel() {
-    // Use literal keys instead of the later-initialized tuneFields variable:
-    // the first resize occurs before panel listeners are installed.
-    for (const key of ["angle","divisor","zoom","characterScale","clearance","hudMargin","sideMargin","verticalOffset","bodyFit","projectileSize","farRatio"]) {
-        const value = tuneValue(key);
-        document.getElementById("tune-" + key).value = value;
-        document.getElementById("value-" + key).textContent = tuneFormat(key, value);
-    }
-    document.getElementById("tune-fit").checked = currentTuning().fit;
-    document.getElementById("tune-collisionDebug").checked = currentTuning().collisionDebug;
-}
-function updateTuningReadout() {
-    const frame = lastTuningFrame;
-    if (!frame) return;
-    const label = frame.mode === "wide" ? "Wide / tablet" : frame.mode === "landscape" ? "Phone landscape" : "Portrait";
-    const message = frame.capped ? " · Fit limiter active" : currentTuning().fit ? " · Fit on" : " · Fit off (clipping possible)";
-    document.getElementById("tuneEffective").textContent = label + " · " + (frame.halfWidth * 2).toFixed(1) + " m visible" + message;
-}
 function refreshPresentationScale() {
     for (const fighter of [player, opponent]) {
         const visual = fighterVisuals.get(fighter);
-        if (visual) visual.anchor.scale.setScalar(visual.baseScale * currentTuning().characterScale);
+        if (visual) visual.anchor.scale.setScalar(visual.baseScale * currentPresentation().characterScale);
     }
     for (const projectile of projectiles) syncProjectileVisual(projectile);
-    updateCollisionDebug();
 }
-function applyTuning() {
-    refreshPresentationScale();
-    syncTuningPanel();
-    saveTuning();
-    resizeGame();
-    if (!selectionOpen) renderer.render(scene, camera);
-}
-function setTuningOpen(open) {
-    tuningOpen = open && !selectionOpen;
-    direction = 0;
-    document.body.classList.toggle("tuning-open", tuningOpen);
-    document.getElementById("tunePanel").hidden = !tuningOpen;
-    document.getElementById("tuneToggle").setAttribute("aria-expanded", String(tuningOpen));
-    document.getElementById("tuneToggle").textContent = tuningOpen ? "Close tuning" : "Tuning";
-    if (tuningOpen) syncTuningPanel();
-}
-for (const key of tuneFields) {
-    document.getElementById("tune-" + key).addEventListener("input", event => {
-        const value = Number(event.target.value);
-        currentTuning()[key] = value;
-        applyTuning();
-    });
-}
-document.getElementById("tune-collisionDebug").addEventListener("change", event => {
-    currentTuning().collisionDebug = event.target.checked;
-    applyTuning();
-});
-document.getElementById("tune-fit").addEventListener("change", event => {
-    currentTuning().fit = event.target.checked;
-    applyTuning();
-});
-document.getElementById("tuneToggle").addEventListener("click", () => setTuningOpen(!tuningOpen));
-document.getElementById("tuneClose").addEventListener("click", () => setTuningOpen(false));
-document.getElementById("tuneReset").addEventListener("click", () => {
-    cameraTuning = freshTuning();
-    applyTuning();
-});
-document.getElementById("tuneOriginal").addEventListener("click", () => {
-    currentTuning().fit = true;
-    applyTuning();
-});
-document.getElementById("tuneCopy").addEventListener("click", async () => {
-    const value = JSON.stringify(cameraTuning, null, 2);
-    const status = document.getElementById("tuneCopyStatus");
-    try {
-        await navigator.clipboard.writeText(value);
-        status.textContent = "Settings copied.";
-    } catch (_) {
-        const field = document.createElement("textarea");
-        field.value = value;
-        field.readOnly = true;
-        field.style.cssText = "width:100%;height:80px;box-sizing:border-box;user-select:text;-webkit-user-select:text;touch-action:auto";
-        status.replaceChildren(field);
-        field.focus();
-        field.select();
-        field.setSelectionRange(0, value.length);
-        try { if (document.execCommand("copy")) status.textContent = "Settings copied."; } catch (_) {}
-    }
-});
-syncTuningPanel();
-updateTuningReadout();
-
 let previousTime = performance.now();
 
 //###ANIMATION LOOP###
@@ -3220,13 +2792,7 @@ renderer.setAnimationLoop((time) => {
 
    previousTime = time;
 
-    if (selectionOpen) { updateCollisionDebug(); return; }
-    updateCollisionDebug();
-    if (tuningOpen) {
-        updateCombatFeedback(0);
-        renderer.render(scene, camera);
-        return;
-    }
+    if (selectionOpen) return;
     updateAnimatedFighter(player, delta);
     updateAnimatedFighter(opponent, delta);
     if (gameOver) {
