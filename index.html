@@ -563,7 +563,7 @@ const DEFAULT_FIGHTER_STATS = freezeDefinition({
     manualAimHeight: 0.7,
     maxHealth: 100,
     maxEnergy: 100,
-    energyRechargeRate: 20,
+    energyRechargeRate: 32,
     manualRechargeMultiplier: 1.5,
     attackCooldown: 0,
     attackStartup: 0,
@@ -571,8 +571,8 @@ const DEFAULT_FIGHTER_STATS = freezeDefinition({
     projectileMinRadius: 0.05,
     projectileRadius: 0.30,
     projectileMinDamage: 1,
-    projectileDamage: 10,
-    projectileDamageExponent: 1.5,
+    projectileDamage: 21,
+    projectileDamageExponent: 2.0,
     barrageCount: 3,
     barrageInterval: 0.25,
     attackRecovery: 0,
@@ -656,15 +656,15 @@ const NPC_RHYTHMS = freezeDefinition({
          beat(.46,.09,["barrage","direct"])]
     ],
     al: [
-        [beat(.79,.28,["direct"]),beat(.55,.10,["direct"]),beat(.65,.15,["spread","direct"])],
-        [beat(.68,.16,["direct"]),beat(.45,.08,["spread","direct"]),
-         beat(.56,.12,["direct"]),beat(.54,.09,["barrage","direct"])],
+        [beat(.86,.28,["direct"]),beat(.73,.10,["direct"]),beat(.75,.15,["spread","direct"])],
+        [beat(.75,.16,["direct"]),beat(.56,.08,["spread","direct"]),
+         beat(.64,.12,["direct"]),beat(.59,.09,["barrage","direct"])],
         [beat(.60,.12,["area","direct"]),beat(.32,.05,["direct"]),
          beat(.40,.08,["barrage","direct"]),beat(.35,.06,["spread","direct"])]
     ],
     noah: [
-        [beat(.78,.20,["spread","direct"]),beat(.54,.08,["barrage","spread"]),beat(.55,.09,["spread","barrage"])],
-        [beat(.65,.15,["barrage","spread"]),beat(.44,.08,["spread","barrage"]),
+        [beat(.83,.20,["spread","direct"]),beat(.60,.08,["barrage","spread"]),beat(.64,.09,["spread","barrage"])],
+        [beat(.70,.15,["barrage","spread"]),beat(.49,.08,["spread","barrage"]),
          beat(.50,.08,["sweep","spread"]),beat(.45,.07,["barrage","spread"])],
         [beat(.52,.08,["barrage","spread"]),beat(.30,.05,["spread"]),
          beat(.33,.05,["sweep","spread"]),beat(.29,.05,["barrage","spread"])]
@@ -727,10 +727,10 @@ const DEFAULT_ATTACK_PROFILES = freezeDefinition({
     direct: { aim: "snapshot", manual: true },
     tracking: { aim: "tracking", manual: false },
     predictive: { aim: "predictive", manual: true },
-    spread: { aim: "snapshot", manual: true, offsets: [-1.5, 0, 1.5], budget: 18 },
-    barrage: { aim: "snapshot", manual: false, offsets: [0, -1.5, 1.5], interval: 0.25, budget: 15 },
-    sweep: { aim: "lane", manual: false, count: 5, interval: 0.35, budget: 20 },
-    area: { aim: "snapshot", manual: false, radius: 2, minRadius: 0.5, duration: 1, damage: 10 }
+    spread: { aim: "snapshot", manual: true, offsets: [-1.5, 0, 1.5], budget: 22 },
+    barrage: { aim: "snapshot", manual: false, offsets: [0, -1.5, 1.5], interval: 0.25, budget: 24 },
+    sweep: { aim: "lane", manual: false, count: 5, interval: 0.35, budget: 23 },
+    area: { aim: "snapshot", manual: false, radius: 2, minRadius: 0.5, duration: 1, damage: 20 }
 });
 
 // Special attacks have their own immutable, per-character configuration.
@@ -738,7 +738,7 @@ const DEFAULT_ATTACK_PROFILES = freezeDefinition({
 const DEFAULT_SPECIAL_PROFILE = freezeDefinition({
     name: "Special",
     aim: "predictive", // predictive or snapshot
-    damage: 20,
+    damage: 31,
     minDamage: 2,
     damageExponent: 1.5,
     radius: 0.75,
@@ -843,7 +843,7 @@ const landscapeTarget = { angle:11, divisor:6, zoom:.5, characterScale:2.75, cle
     hudMargin:0, sideMargin:0, verticalOffset:-14, fit:false };
 const PRESENTATION_PROFILES = freezeDefinition(Object.fromEntries(
     Object.entries({portrait:portraitTarget, landscape:landscapeTarget, wide:landscapeTarget})
-        .map(([mode,p])=>[mode,{...p, bodyFit:.75, projectileSize:1, farRatio:.55}])
+        .map(([mode,p])=>[mode,{...p, bodyFit:.75, projectileSize:1, farRatio:.85}])
 ));
 let presentationMode = "portrait";
 function currentPresentation() { return PRESENTATION_PROFILES[presentationMode]; }
@@ -1601,7 +1601,7 @@ function updateNpcObservation(fighter,rival,delta) {
 }
 function estimateNpcAim(fighter,speed, observed, leadFactor = 1) {
     const travelTime = Math.hypot(observed.x-fighter.position.x,
-        observed.z-fighter.position.z) / speed;
+        observed.z-fighter.position.z) / speed + .33;
     return THREE.MathUtils.clamp(observed.x+observed.vx*travelTime*leadFactor,-5,5);
 }
 function chooseNpcAttack(fighter,rival,slot,observed) {
@@ -1636,7 +1636,7 @@ function updateNpcOffense(f,rival,delta,dodging) {
         return;
     }
     f.npcReadyTime += delta;
-    if (f.npcReadyTime < slot.watch+difficultyFor(f).watchExtra) {
+    if (f.npcReadyTime < slot.watch*.35+difficultyFor(f).watchExtra) {
         f.lastDecision = "WATCH";
         return;
     }
@@ -1646,14 +1646,14 @@ function updateNpcOffense(f,rival,delta,dodging) {
     // Spread and barrage are deliberate coverage of a last-seen lane, not
     // repeated perfect live aim. The Auditor's prediction is intentionally imperfect.
     const aim = predicts
-        ? estimateNpcAim(f,type === "special" ? f.specialProfile.speed : f.projectileSpeed,
+        ? estimateNpcAim(f,type === "special" ? f.specialProfile.speed : f.projectileSpeed*(1+.15*(f.energy/f.maxEnergy)**2),
             observed,f.aiProfile.aimLeadMinimum+Math.random()*f.aiProfile.aimLeadRange)
-        : observed.x;
+        : type === "direct" ? estimateNpcAim(f,f.projectileSpeed*(1+.15*(f.energy/f.maxEnergy)**2),observed,.42) : observed.x;
     f.npcCommittedAimX = aim;
     const manual = type === "special" || f.attackProfiles[type]?.manual;
     if (startAttack(f,rival,type,manual ? aim : null)) {
         recordNpcAttack(f,type);
-        f.attackCommitTimer = Math.max(.30,f.startupTimer+.18);
+        f.attackCommitTimer = Math.max(.30,f.startupTimer+.18 + .55*(1-f.energy/f.maxEnergy));
         f.lastAttackType = type;
         f.lastDecision = "ATTACK: "+type;
         f.aimX = aim;
@@ -1744,7 +1744,7 @@ function updateAttack(character, delta) {
     }
 }
 
-// Recharge continuously regardless of movement or attack state.
+// Recharge continuously regardless of movement or attack state. A steeper damage curve rewards conserving energy.
 function updateEnergy(character, delta) {
     if (gameOver) return;
     character.energy = Math.min(
@@ -1977,7 +1977,7 @@ function launchProjectile(
     ));
 
     const speed =
-        options.speed ?? attacker.projectileSpeed;
+        options.speed ?? attacker.projectileSpeed * (options.damage === undefined ? 1+.15*fraction*fraction : 1);
 
     //Allow custom projectile colors
     const color = options.color ?? (
@@ -2074,11 +2074,12 @@ function launchSpreadAttack(attacker, target) {
 function launchPredictiveAttack(attacker, target) {
 
     const aimPosition = target.position.clone();
+    const shotSpeed = attacker.projectileSpeed * (1 + .15 * attacker.attackEnergyFraction ** 2);
 
     let travelTime =
         attacker.position.distanceTo(
             target.position
-        ) / attacker.projectileSpeed;
+        ) / shotSpeed;
 
     for (let i = 0; i < 5; i++) {
 
@@ -2092,7 +2093,7 @@ function launchPredictiveAttack(attacker, target) {
         travelTime =
             attacker.position.distanceTo(
                 aimPosition
-            ) / attacker.projectileSpeed;
+            ) / shotSpeed;
     }
 
     launchProjectile(
@@ -2552,7 +2553,9 @@ function moveCharacter(character, direction, delta) {
 
     if (gameOver) return;
 
-    const speed = character.moveSpeed;
+    const fraction = character.pendingTarget!==null ? character.energy/character.maxEnergy : character.attackEnergyFraction;
+    const committed = character.pendingTarget!==null || character.isBarraging || character.isAreaAttacking || (character.attackCommitTimer||0)>0;
+    const speed = character.moveSpeed * (committed ? (.48+.32*fraction) : 1);
     const previousX = character.position.x;
 
     character.position.x += direction * speed * delta;
