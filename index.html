@@ -180,6 +180,32 @@
         }
         #selection #startMatch { margin-top: 18px; min-height: 50px; background: #e0ebfa; color: #172331; border-color: transparent; }
         #selection #startMatch:disabled { opacity: .5; }
+        .difficulty-select { padding:0; border:0; margin:14px 0 0; min-width:0; }
+        .difficulty-select legend { font:bold 15px Arial,sans-serif; color:#c9d5e4; margin-bottom:7px; }
+        .difficulty-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+        .difficulty-options label { display:flex; align-items:center; gap:8px; min-height:44px;
+            border:1px solid #455467; background:#212d3a; border-radius:10px; padding:5px 10px; box-sizing:border-box;
+            font-weight:bold; cursor:pointer; touch-action:manipulation; }
+        .difficulty-options label:has(input:checked) { background:#31445b; border-color:#c6d9f6; }
+        .difficulty-options input { flex:0 0 auto; margin:0; accent-color:#a9d0ff; width:18px; height:18px; }
+        .difficulty-options small { display:block; color:#b7c7d9; font:12px Arial,sans-serif; margin-top:2px; }
+        .mode-select { margin:0 0 12px; }
+        .mode-select .difficulty-options label { min-height:36px; }
+        #watchInfo { margin:12px 0 0; }
+        @media (max-height:480px) { .mode-select { margin:0 0 6px; } .mode-select .difficulty-options label { min-height:32px; } }
+        .layout-options { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+        .layout-options label { text-align:left; font-size:13px; padding:5px 7px; gap:6px; line-height:1.15; }
+        @media (orientation:landscape) and (min-width:600px) and (max-height:500px) {
+            .match-settings { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:10px; }
+            .match-settings .difficulty-options label { font-size:12px; padding:3px 5px; gap:4px; }
+            .match-settings .difficulty-options input { width:15px; height:15px; }
+        }
+        @media (orientation:landscape) and (max-height:500px) {
+            .difficulty-select { margin-top:6px; }
+            .difficulty-select legend { margin-bottom:3px; }
+            .difficulty-options label { min-height:40px; padding:3px 8px; }
+            .difficulty-options small { font-size:11px; }
+        }
         #changeFighters { margin-top: 10px; min-height: 44px; font-size: 15px; background: transparent; }
         #result { width: min(290px, calc(100vw - 60px)); box-sizing: border-box; }
         @media (max-height: 480px) {
@@ -282,6 +308,47 @@
         }
         body.compact-landscape > :is(#attack, #special) { font-size: 12px; }
         body.compact-landscape > :is(#left, #right) { font-size: 25px; }
+        /* Compact layout uses the same four real control elements. No copied
+           buttons or alternative input pipeline. Anchor both rows to one edge. */
+        body:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) {
+            --cluster-size: clamp(54px, 14vw, 70px);
+            --cluster-gap: 7px;
+            --cluster-edge: 10px;
+            --cluster-bottom: 12px;
+        }
+        body.compact-landscape:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) {
+            --cluster-size: clamp(46px, calc(var(--game-height, 100dvh) * .16), 60px);
+            --cluster-gap: 6px; --cluster-edge: 8px; --cluster-bottom: 6px;
+        }
+        body:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) > :is(#left,#right,#attack,#special) {
+            width:var(--cluster-size); height:var(--cluster-size);
+            bottom:var(--cluster-bottom); border-radius:11px;
+        }
+        body:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) > :is(#attack,#special) {
+            bottom:calc(var(--cluster-bottom) + var(--cluster-size) + var(--cluster-gap));
+            font-size:clamp(11px, 3vw, 15px); line-height:1.12;
+        }
+        body.compact-landscape:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) > :is(#attack,#special) { font-size:11px; }
+        body[data-control-layout="compact-left"] > :is(#left,#special) {
+            left:var(--cluster-edge); right:auto;
+        }
+        body[data-control-layout="compact-left"] > :is(#right,#attack) {
+            left:calc(var(--cluster-edge) + var(--cluster-size) + var(--cluster-gap)); right:auto;
+        }
+        body[data-control-layout="compact-right"] > :is(#right,#attack) {
+            right:var(--cluster-edge); left:auto;
+        }
+        body[data-control-layout="compact-right"] > :is(#left,#special) {
+            right:calc(var(--cluster-edge) + var(--cluster-size) + var(--cluster-gap)); left:auto;
+        }
+        body.watching > :is(#left,#right,#attack,#special) { display:none; }
+        #watchToolbar { display:flex; position:absolute; z-index:13; bottom:8px; left:50%; transform:translateX(-50%);
+            align-items:center; gap:5px; padding:5px; border-radius:12px; background:#161e28e8;
+            max-width:calc(100% - 16px); box-sizing:border-box; }
+        #watchToolbar button { position:static; width:auto; height:auto; min-height:40px; padding:6px 9px;
+            font:bold 12px Arial,sans-serif; border-radius:8px; touch-action:manipulation; white-space:nowrap; }
+        #watchClock { min-width:34px; text-align:center; color:white; font:600 14px Arial,sans-serif; font-variant-numeric:tabular-nums; }
+        @media (max-width:350px) { #watchToolbar button { padding:6px; font-size:11px; } #watchClock { font-size:12px; } }
         #combatFeedback { position:fixed; inset:0; pointer-events:none; z-index:12; overflow:hidden; }
         body.selecting #combatFeedback { display:none; }
         .shot-reticle { position:absolute; width:26px; height:26px; border:2px solid currentColor;
@@ -293,6 +360,9 @@
         .shot-reticle::before { width:12px; height:2px; }
         .shot-reticle::after { width:2px; height:12px; }
         .shot-reticle.area { width:40px; height:40px; border-style:dashed; }
+        .shot-reticle.family-warning { width:34px; height:34px; border-width:3px; color:#ffd46c;
+            box-shadow:0 0 0 2px #201808, inset 0 0 0 1px #201808, 0 0 12px #ffb83f99; }
+        .shot-reticle.family-warning.area { width:48px; height:48px; }
         .damage-pop { position:absolute; white-space:nowrap; transform:translate(-50%,-50%); color:#ff796e;
             font:900 clamp(20px,4vmin,32px)/1 Arial,sans-serif; letter-spacing:.02em;
             text-shadow:1px 2px 2px #000,-1px -1px 1px #300,1px -1px 1px #300,-1px 1px 1px #300; }
@@ -305,7 +375,13 @@
     <main id="selection" aria-labelledby="selectionTitle">
         <div class="selection-panel">
             <h1 id="selectionTitle">Family Fight</h1>
-            <p>Choose your fighter and opponent.</p>
+            <fieldset class="difficulty-select mode-select">
+                <legend>Match type</legend>
+                <div class="difficulty-options">
+                    <label><input type="radio" name="match-mode" value="play" checked><span>Play</span></label>
+                    <label><input type="radio" name="match-mode" value="watch"><span>Watch CPUs</span></label>
+                </div>
+            </fieldset>
             <div class="selection-grid">
                 <section class="selection-role" aria-labelledby="playerChoiceTitle">
                     <h2 id="playerChoiceTitle">Your fighter</h2>
@@ -316,14 +392,38 @@
                     <div id="opponentChoices" class="fighter-options"></div>
                 </section>
             </div>
+            <div class="match-settings" id="playSettings">
+            <fieldset class="difficulty-select">
+                <legend>Difficulty</legend>
+                <div class="difficulty-options">
+                    <label><input type="radio" name="difficulty" value="family" checked><span>Family<small>More time to react</small></span></label>
+                    <label><input type="radio" name="difficulty" value="standard"><span>Standard<small>Original challenge</small></span></label>
+                </div>
+            </fieldset>
+            <fieldset class="difficulty-select layout-select">
+                <legend>Controls</legend>
+                <div class="difficulty-options layout-options">
+                    <label><input type="radio" name="control-layout" value="compact-left"><span>Compact left</span></label>
+                    <label><input type="radio" name="control-layout" value="compact-right" checked><span>Compact right</span></label>
+                    <label><input type="radio" name="control-layout" value="split"><span>Split</span></label>
+                </div>
+            </fieldset>
+            </div>
+            <p id="watchInfo" hidden>Both fighters use Standard rules. Choose either fighter for each lane.</p>
             <p id="matchStatus" role="status" aria-live="polite"></p>
             <button id="startMatch" type="button" disabled>Start match</button>
         </div>
     </main>
-	<button id="left"><</button>
-	<button id="right">></button>
+	<button id="left" aria-label="Move left">&lt;</button>
+	<button id="right" aria-label="Move right">&gt;</button>
 	<button id="attack">Attack</button>
     <button id="special">Special</button>
+    <div id="watchToolbar" hidden aria-label="Spectator controls">
+        <span id="watchClock" aria-label="Elapsed match time">0:00</span>
+        <button id="watchPause" type="button">Pause</button>
+        <button id="watchRestart" type="button">Restart</button>
+        <button id="watchChange" type="button">Change fighters</button>
+    </div>
     <div id="playerHUD" class="fighter-hud">
         <div class="hud-identity"><span class="hud-role">Player</span><span id="playerName" class="hud-name">Player</span></div>
         <div class="meter health-meter">
@@ -480,39 +580,147 @@ const DEFAULT_FIGHTER_STATS = freezeDefinition({
 
 // Character-specific AI personality; all defaults preserve Step 4 behavior.
 const DEFAULT_AI_PROFILE = freezeDefinition({
-    dodgeChance: 0.60,
-    dodgeReactionTime: 0.48,
-    dodgeMargin: 0.25,
-    dodgePlanInterval: 0.12,
+    evasionQuickness: 0.60,  // Modifies real reaction time, never a chance to permit a hit.
+    sidestepDistance: 2.0,
+    perceptionInterval: 0.16,
+    perceivedDangerWidth: 1.35,
+    sidestepRecovery: 0.55,
     idleChance: 0.45,
     minimumIdleTime: 0.5,
     maximumIdleTime: 1.5,
     minimumMoveDistance: 1.5,
     maximumMoveDistance: 4,
-    specialChance: 0.55,
     specialTargetHealthThreshold: 0.40,
-    minimumAttackEnergy: 35,
-    targetAttackEnergy: 75,
-    attackDecisionInterval: 0.25,
-    conserveEnergyChance: 0.65,
-    openingEnergyFraction: 0.25,
     minimumSpecialEnergyFraction: 0.65,
     preferredSpecialEnergyFraction: 0.85,
-    lethalSpecialChance: 0.85,
     specialEdgeThreshold: 4.25,
     movingThreshold: 0.5,
     // Lead factor = minimum + random * range (1 = full velocity prediction).
     aimLeadMinimum: 0.65,
     aimLeadRange: 0.35,
-    movingAttacks: ["predictive", "predictive", "spread", "sweep", "barrage", "area"],
-    stationaryAttacks: ["direct", "direct", "tracking", "spread", "barrage", "area"],
-    avoidRepeatAttacks: true,
+    areaMinEnergyFraction: 0.55,
+    riskySpecial: false,
     repositionEdgeThreshold: 3,
-    dodgeCandidateStep: 0.25,
-    dodgeClearance: 0.02,
-    dodgeNearMissWeight: 0.2,
-    dodgeTravelPenalty: 0.025,
 });
+
+// Health phases modify only CPU choices, never physical stats or the shared attack engine.
+const NPC_PHASES = freezeDefinition({
+    ml1: [
+        { idleChance:.58, minimumIdleTime:.65, maximumIdleTime:1.65, evasionQuickness:.68, aimLeadMinimum:.80, aimLeadRange:.20,
+          specialTargetHealthThreshold:.40 },
+        { idleChance:.46, minimumIdleTime:.45, maximumIdleTime:1.2, evasionQuickness:.60, aimLeadMinimum:.72, aimLeadRange:.28,
+          specialTargetHealthThreshold:.55 },
+        { idleChance:.28, minimumIdleTime:.2, maximumIdleTime:.65, evasionQuickness:.43, aimLeadMinimum:.48, aimLeadRange:.37,
+          specialTargetHealthThreshold:1, minimumSpecialEnergyFraction:.48, riskySpecial:true }
+    ],
+    al: [
+        { idleChance:.41, minimumIdleTime:.5, maximumIdleTime:1.2, evasionQuickness:.59, aimLeadMinimum:.61, aimLeadRange:.30,
+          specialTargetHealthThreshold:.40 },
+        { idleChance:.31, minimumIdleTime:.3, maximumIdleTime:.9, evasionQuickness:.52, aimLeadMinimum:.53, aimLeadRange:.32,
+          specialTargetHealthThreshold:.58 },
+        { idleChance:.17, minimumIdleTime:.15, maximumIdleTime:.6, evasionQuickness:.37, aimLeadMinimum:.40, aimLeadRange:.30,
+          specialTargetHealthThreshold:1, minimumSpecialEnergyFraction:.48, riskySpecial:true }
+    ],
+    noah: [
+        { idleChance:.28, minimumIdleTime:.35, maximumIdleTime:.9, minimumMoveDistance:2, maximumMoveDistance:4.8,
+          evasionQuickness:.56, aimLeadMinimum:.52, aimLeadRange:.31 },
+        { idleChance:.20, minimumIdleTime:.25, maximumIdleTime:.65, minimumMoveDistance:2.2, maximumMoveDistance:5,
+          evasionQuickness:.48, aimLeadMinimum:.45, aimLeadRange:.31, specialTargetHealthThreshold:.58 },
+        { idleChance:.11, minimumIdleTime:.12, maximumIdleTime:.42, minimumMoveDistance:2, maximumMoveDistance:5,
+          evasionQuickness:.32, aimLeadMinimum:.32, aimLeadRange:.30, specialTargetHealthThreshold:1,
+          minimumSpecialEnergyFraction:.45, riskySpecial:true }
+    ],
+    summer: [
+        { idleChance:.53, minimumIdleTime:.6, maximumIdleTime:1.5, evasionQuickness:.65, aimLeadMinimum:.74, aimLeadRange:.26,
+          specialTargetHealthThreshold:.40 },
+        { idleChance:.42, minimumIdleTime:.4, maximumIdleTime:1.1, evasionQuickness:.57, aimLeadMinimum:.68, aimLeadRange:.27,
+          specialTargetHealthThreshold:.55 },
+        { idleChance:.24, minimumIdleTime:.2, maximumIdleTime:.65, evasionQuickness:.40, aimLeadMinimum:.48, aimLeadRange:.32,
+          specialTargetHealthThreshold:1, minimumSpecialEnergyFraction:.48, riskySpecial:true }
+    ]
+});
+// Each entry is an intentional attack beat: charge threshold, observation pause,
+ // stationary-target preferences, moving-target preferences. First beat of each
+ // cycle rebuilds the reserve; subsequent beats create the character's rhythm.
+function beat(energy,watch,still,moving=still) {
+    return {energy,watch,still,moving};
+}
+const NPC_RHYTHMS = freezeDefinition({
+    ml1: [
+        [beat(.92,.70,["predictive","direct"]),
+         beat(.88,.50,["direct","predictive"],["predictive","direct"])],
+        [beat(.82,.40,["predictive","direct"]),
+         beat(.66,.18,["barrage","predictive"])],
+        [beat(.48,.12,["barrage","predictive"]),
+         beat(.32,.08,["direct","predictive"],["predictive","direct"]),
+         beat(.46,.09,["barrage","direct"])]
+    ],
+    al: [
+        [beat(.79,.28,["direct"]),beat(.55,.10,["direct"]),beat(.65,.15,["spread","direct"])],
+        [beat(.68,.16,["direct"]),beat(.45,.08,["spread","direct"]),
+         beat(.56,.12,["direct"]),beat(.54,.09,["barrage","direct"])],
+        [beat(.60,.12,["area","direct"]),beat(.32,.05,["direct"]),
+         beat(.40,.08,["barrage","direct"]),beat(.35,.06,["spread","direct"])]
+    ],
+    noah: [
+        [beat(.78,.20,["spread","direct"]),beat(.54,.08,["barrage","spread"]),beat(.55,.09,["spread","barrage"])],
+        [beat(.65,.15,["barrage","spread"]),beat(.44,.08,["spread","barrage"]),
+         beat(.50,.08,["sweep","spread"]),beat(.45,.07,["barrage","spread"])],
+        [beat(.52,.08,["barrage","spread"]),beat(.30,.05,["spread"]),
+         beat(.33,.05,["sweep","spread"]),beat(.29,.05,["barrage","spread"])]
+    ],
+    summer: [
+        [beat(.90,.80,["direct","predictive"],["predictive","direct"]),
+         beat(.86,.45,["area","predictive"],["area","predictive"]),
+         beat(.78,.50,["predictive","direct"])],
+        [beat(.80,.45,["area","predictive"]),beat(.65,.25,["direct","predictive"],["predictive","direct"]),
+         beat(.72,.30,["spread","direct"])],
+        [beat(.66,.15,["area","barrage"]),beat(.36,.09,["barrage","direct"]),
+         beat(.42,.12,["spread","direct"]),beat(.60,.16,["area","direct"])]
+    ]
+});
+const AREA_REUSE_SECONDS = 9;
+const AREA_INTERVENING_ATTACKS = 2;
+function npcPhaseIndex(fighter) {
+    const health = fighter.health / fighter.maxHealth;
+    return health > .65 ? 0 : health > .30 ? 1 : 2;
+}
+function updateNpcPhase(fighter) {
+    const phase = npcPhaseIndex(fighter);
+    if (fighter.npcPhase === phase) return;
+    fighter.npcPhase = phase;
+    fighter.npcRhythmIndex = 0;
+    fighter.npcReadyTime = 0;
+    fighter.aiProfile = {...DEFAULT_AI_PROFILE, ...CHARACTER_ROSTER[fighter.characterId].ai,
+        ...NPC_PHASES[fighter.characterId][phase]};
+    const d = difficultyFor(fighter);
+    fighter.aiProfile.idleChance = Math.min(.95,fighter.aiProfile.idleChance+d.idleBonus);
+    fighter.aiProfile.minimumIdleTime += d.idleMinBonus;
+    fighter.aiProfile.maximumIdleTime += d.idleMaxBonus;
+    fighter.aiProfile.sidestepRecovery += d.sidestepRecoveryExtra;
+    // Do not abruptly interrupt movement or an attack already in progress.
+    if (fighter.movementState === "idle") fighter.movementTimer = Math.min(fighter.movementTimer,.15);
+}
+function npcCanUseArea(fighter) {
+    return fighter.areaReuseTimer <= 0 && fighter.attacksSinceArea >= AREA_INTERVENING_ATTACKS
+        && fighter.energy / fighter.maxEnergy >= fighter.aiProfile.areaMinEnergyFraction;
+}
+function recordNpcAttack(fighter, type) {
+    if (type === "area") {
+        fighter.areaReuseTimer = AREA_REUSE_SECONDS;
+        fighter.attacksSinceArea = 0;
+    } else {
+        fighter.attacksSinceArea = Math.min(AREA_INTERVENING_ATTACKS, fighter.attacksSinceArea+1);
+    }
+}
+// A rhythm beat has explicit fallback attacks, rather than an omniscient
+// selection of the most damaging possible shot. Unavailable area attacks
+// fall through to ordinary patterns without bypassing their existing limits.
+function npcBeatAttack(fighter, slot, moving) {
+    const preferences = moving ? slot.moving : slot.still;
+    return preferences.find(type => Object.hasOwn(fighter.attackProfiles,type)
+        && (type !== "area" || npcCanUseArea(fighter))) || "direct";
+}
 
 // Ordinary attack profiles are independent of AI and input controls.
 const DEFAULT_ATTACK_PROFILES = freezeDefinition({
@@ -585,6 +793,44 @@ const MATCH_ROLES = freezeDefinition({
     player: { controller: "human", laneZ: 5 },
     opponent: { controller: "cpu", laneZ: -5 }
 });
+// Match difficulty is explicit, fixed for the round and captured with the
+// fighter's initial state so Play Again retains it. Standard is exact Test 3.
+const DIFFICULTY = freezeDefinition({
+    family: {cpuMove:.75,cpuShotSpeed:.65,cpuAreaTime:1.5,damageTaken:.55,
+        playerRecharge:1.5,playerMinDamage:3,playerMinRadius:.10,
+        idleBonus:.18,idleMinBonus:.25,idleMaxBonus:.55,
+        reactionExtra:.22,sidestepRecoveryExtra:.20,watchExtra:.35},
+    standard: {cpuMove:1,cpuShotSpeed:1,cpuAreaTime:1,damageTaken:1,
+        playerRecharge:1,playerMinDamage:null,playerMinRadius:null,
+        idleBonus:0,idleMinBonus:0,idleMaxBonus:0,
+        reactionExtra:0,sidestepRecoveryExtra:0,watchExtra:0}
+});
+let matchDifficulty = "family";
+let matchMode = "play";
+let watchPaused = false;
+let watchElapsed = 0;
+function isWatching() { return matchMode === "watch"; }
+let matchControlLayout = "compact-right";
+const CONTROL_LAYOUTS = ["compact-left","compact-right","split"];
+function difficultyFor(fighter) { return DIFFICULTY[fighter.matchDifficulty] || DIFFICULTY.standard; }
+function configureDifficulty(fighter, mode) {
+    fighter.matchDifficulty = mode;
+    const d = difficultyFor(fighter);
+    if (fighter.controller === "cpu") {
+        fighter.moveSpeed *= d.cpuMove;
+        fighter.projectileSpeed *= d.cpuShotSpeed;
+        fighter.specialProfile.speed *= d.cpuShotSpeed;
+        if (fighter.attackProfiles.area) fighter.attackProfiles.area.duration *= d.cpuAreaTime;
+    } else {
+        fighter.energyRechargeRate *= d.playerRecharge;
+        if (d.playerMinDamage !== null) fighter.projectileMinDamage = Math.max(fighter.projectileMinDamage,d.playerMinDamage);
+        if (d.playerMinRadius !== null) fighter.projectileMinRadius = Math.max(fighter.projectileMinRadius,d.playerMinRadius);
+    }
+}
+function damageAgainst(fighter, damage) {
+    const multiplier = fighter.controller === "human" ? difficultyFor(fighter).damageTaken : 1;
+    return damage > 0 ? Math.max(1,Math.round(damage*multiplier)) : 0;
+}
 let selectedFighters = { player: "ml1", opponent: "noah" };
 let selectionOpen = true;
 let loadingMatch = false;
@@ -687,7 +933,7 @@ function attachVisual(fighter, gltf) {
     // Use a shared height to preserve the combat scale.
     const baseScale = (fighter.bodyHeight + fighter.headHeight) / size.y;
     anchor.scale.setScalar(baseScale * currentPresentation().characterScale);
-    anchor.rotation.y = fighter.controller === "human" ? Math.PI : 0;
+    anchor.rotation.y = fighter.matchRole === "player" ? Math.PI : 0;
     model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
     const clips = {};
     for (const slot of ["idle","left","right","attack","special","hit","death"]) {
@@ -776,7 +1022,7 @@ function updateAnimatedFighter(fighter, delta) {
         v.elapsed += delta; v.mixer.update(delta); return;
     }
     // MoveLeft/MoveRight refer to the GLB's local axes; reverse them for the near lane.
-    const vx = fighter.controller === "human" ? -fighter.velocityX : fighter.velocityX;
+    const vx = fighter.matchRole === "player" ? -fighter.velocityX : fighter.velocityX;
     setVisualAction(fighter, vx < -0.02 ? "left" : vx > 0.02 ? "right" : "idle");
     v.mixer.update(delta);
 }
@@ -1071,12 +1317,13 @@ function detachProjectileVisual(projectile) {
 }
 
 // Create independent match instances; only the CPU slot receives AI runtime state.
-function initializeOpponent(fighter) {
+function initializeNpc(fighter) {
     //Establish evasion properties
 
     fighter.dodgeTargetX = null;
-    fighter.dodgePlanTimer = 0;
-    fighter.dodgeRisk = 0;
+    fighter.dodgeSenseTimer = 0;
+    fighter.dodgeRecoveryTimer = 0;
+    fighter.attackCommitTimer = 0;
     fighter.attacksWhileDodging = 0;
 
     //Establish movement behavior properties
@@ -1085,6 +1332,14 @@ function initializeOpponent(fighter) {
     fighter.movementTargetX = 0;
 
     fighter.lastAttackType = null;
+    fighter.npcObservationTimer = 0;
+    fighter.npcObservation = null;
+    fighter.npcNextObservation = null;
+    fighter.npcCommittedAimX = null;
+    fighter.npcPhase = -1;
+    fighter.areaReuseTimer = 0;
+    fighter.attacksSinceArea = AREA_INTERVENING_ATTACKS;
+    updateNpcPhase(fighter);
 
     // Offensive AI runtime state.
     fighter.lastDecision = "None";
@@ -1101,9 +1356,11 @@ function spawnFighter(key, role) {
     }
     const fighter = createCharacter(CHARACTER_ROSTER[key]);
     fighter.characterId = key;
-    fighter.controller = MATCH_ROLES[role].controller;
+    fighter.matchRole = role;
+    fighter.controller = isWatching() ? "cpu" : MATCH_ROLES[role].controller;
+    configureDifficulty(fighter, matchDifficulty);
     fighter.position.set(0, 0, MATCH_ROLES[role].laneZ);
-    if (fighter.controller === "cpu") initializeOpponent(fighter);
+    if (fighter.controller === "cpu") initializeNpc(fighter);
     scene.add(fighter);
     return fighter;
 }
@@ -1111,140 +1368,55 @@ function spawnFighter(key, role) {
 let player = spawnFighter(selectedFighters.player, "player");
 let opponent = spawnFighter(selectedFighters.opponent, "opponent");
 
-//Create the threat analysis function
-function getIncomingThreats(character) {
-
-    const threats = [];
-
-    for (const projectile of projectiles) {
-
-        if (projectile.target !== character) continue;
-
-        if (Math.abs(projectile.velocity.z) < 0.001) {
-            continue;
-        }
-
-        const dz =
-            character.position.z -
-            projectile.simPosition.z;
-
-        const timeToImpact =
-            dz / projectile.velocity.z;
-
-        if (timeToImpact <= 0) continue;
-
-        const impactX =
-            projectile.simPosition.x +
-            projectile.velocity.x * timeToImpact;
-
-        const hitRadius = bodyCollisionRadii(character).x
-            + projectile.radius * projectileDepthScale(character.position.z);
-
-        const difference = Math.abs(
-            impactX - character.position.x
-        );
-
-        threats.push({
-
-            type: "projectile",
-
-            projectile: projectile,
-
-            timeToImpact: timeToImpact,
-
-            impactX: impactX,
-
-            hitRadius: hitRadius,
-
-            damage: projectile.damage,
-
-            threatensCurrentPosition:
-                difference <= hitRadius
-
-        });
+// The CPU sees a fired shot's public target marker, not its exact collision risk.
+function perceivedIncomingShots(fighter, rival) {
+    const shots = projectiles.filter(p => p.target === fighter && p.aimReticle
+        && !p.missPassed && (p.targetZ-p.position.z)*Math.sign(p.velocity.z)>0);
+    if (rival.isAreaAttacking && rival.areaTarget === fighter && rival.areaProjectile?.aimReticle) {
+        shots.push(rival.areaProjectile);
     }
-
-    const attacker =
-        character === player
-            ? opponent
-            : player;
-
-    if (
-        attacker.isAreaAttacking &&
-        attacker.areaTarget === character
-    ) {
-
-        threats.push({
-
-            type: "area",
-
-            projectile: attacker.areaProjectile,
-
-            timeToImpact: attacker.areaTimer,
-
-            impactX: attacker.areaPosition.x,
-
-            hitRadius: attacker.activeAreaRadius,
-
-            damage: attacker.activeAreaDamage,
-
-            threatensCurrentPosition:
-                Math.abs(
-                    character.position.x -
-                    attacker.areaPosition.x
-                ) <= attacker.activeAreaRadius
-
-        });
-    }
-
-
-    threats.sort(
-        (a, b) => a.timeToImpact - b.timeToImpact
-    );
-
-    return threats;
+    return shots;
 }
-
 //Create the movement decision function
-function chooseOpponentMovement() {
+function chooseNpcMovement(fighter) {
 
-    if (Math.random() < opponent.aiProfile.idleChance) {
+    if (Math.random() < fighter.aiProfile.idleChance) {
 
-        opponent.movementState = "idle";
+        fighter.movementState = "idle";
 
-        opponent.movementTimer =
-            opponent.aiProfile.minimumIdleTime +
+        fighter.movementTimer =
+            fighter.aiProfile.minimumIdleTime +
             Math.random() * (
-                opponent.aiProfile.maximumIdleTime -
-                opponent.aiProfile.minimumIdleTime
+                fighter.aiProfile.maximumIdleTime -
+                fighter.aiProfile.minimumIdleTime
             );
 
         return;
     }
 
-    opponent.movementState = "reposition";
+    fighter.movementState = "reposition";
 
     let direction =
         Math.random() < 0.5 ? -1 : 1;
 
-    if (opponent.position.x > opponent.aiProfile.repositionEdgeThreshold) {
+    if (fighter.position.x > fighter.aiProfile.repositionEdgeThreshold) {
         direction = -1;
     }
 
-    if (opponent.position.x < -opponent.aiProfile.repositionEdgeThreshold) {
+    if (fighter.position.x < -fighter.aiProfile.repositionEdgeThreshold) {
         direction = 1;
     }
 
     const distance =
-        opponent.aiProfile.minimumMoveDistance +
+        fighter.aiProfile.minimumMoveDistance +
         Math.random() * (
-            opponent.aiProfile.maximumMoveDistance -
-            opponent.aiProfile.minimumMoveDistance
+            fighter.aiProfile.maximumMoveDistance -
+            fighter.aiProfile.minimumMoveDistance
         );
 
-    opponent.movementTargetX =
+    fighter.movementTargetX =
         THREE.MathUtils.clamp(
-            opponent.position.x +
+            fighter.position.x +
             direction * distance,
             -5,
             5
@@ -1252,120 +1424,106 @@ function chooseOpponentMovement() {
 }
 
 //Create the movement update function
-function updateOpponentMovement(delta) {
+function updateNpcMovement(fighter,delta) {
 
-    opponent.velocityX = 0;
+    fighter.velocityX = 0;
 
     if (gameOver) return;
 
-    if (opponent.movementState === "idle") {
+    if (fighter.movementState === "idle") {
 
-        opponent.movementTimer -= delta;
+        fighter.movementTimer -= delta;
 
-        if (opponent.movementTimer <= 0) {
+        if (fighter.movementTimer <= 0) {
 
-            chooseOpponentMovement();
+            chooseNpcMovement(fighter);
         }
 
         return;
     }
 
-    if (opponent.movementState === "reposition") {
+    if (fighter.movementState === "reposition") {
 
         const difference =
-            opponent.movementTargetX -
-            opponent.position.x;
+            fighter.movementTargetX -
+            fighter.position.x;
 
         if (Math.abs(difference) <= 0.05) {
 
-            chooseOpponentMovement();
+            chooseNpcMovement(fighter);
 
             return;
         }
 
         moveCharacter(
-            opponent,
+            fighter,
             Math.sign(difference),
             Math.min(
                 delta,
-                Math.abs(difference) / opponent.moveSpeed
+                Math.abs(difference) / fighter.moveSpeed
             )
         );
     }
 }
 
 
-// Predict the damage risk of moving toward a candidate destination.
-// The path includes travel time, stopping at the destination, and lane limits.
-function estimateDodgeRisk(startX, destination, threats) {
-    let risk = 0;
-    for (const threat of threats) {
-        const t = threat.timeToImpact;
-        const x = startX + Math.sign(destination - startX) *
-            Math.min(Math.abs(destination - startX), opponent.moveSpeed * t);
-        const distance = Math.abs(x - threat.impactX);
-        const margin = opponent.aiProfile.dodgeMargin;
-        if (distance <= threat.hitRadius) risk += threat.damage;
-        else if (distance < threat.hitRadius + margin) {
-            risk += threat.damage * opponent.aiProfile.dodgeNearMissWeight * (1 - (distance - threat.hitRadius) / margin);
-        }
-    }
-    return risk;
+// Reaction time is a property of personality and health, not a die roll that
+// gives a player permission to hit. The same marker information is visible to
+// both the player and the CPU. No collision radii, damage scores or candidate search.
+function npcReactionDelay(fighter) {
+    return .30 + .48 * (1-fighter.aiProfile.evasionQuickness) + difficultyFor(fighter).reactionExtra;
 }
-
-// Re-evaluate multiple incoming threats at short intervals rather than
-// committing blindly to the first projectile's nearest escape point.
-function updateOpponentEvasion(delta) {
+function finishNpcSidestep(fighter) {
+    fighter.dodgeTargetX = null;
+    fighter.dodgeRecoveryTimer = fighter.aiProfile.sidestepRecovery;
+    fighter.movementState = "idle";
+    fighter.movementTimer = .30;
+}
+function updateNpcEvasion(f,rival,delta) {
     if (gameOver) return false;
-    const x = opponent.position.x;
-    opponent.dodgePlanTimer -= delta;
-    if (opponent.dodgePlanTimer <= 0) {
-        opponent.dodgePlanTimer = opponent.aiProfile.dodgePlanInterval;
-        const threats = getIncomingThreats(opponent).filter(t =>
-            t.timeToImpact <= opponent.aiProfile.dodgeReactionTime);
-        const baseline = opponent.movementState === "reposition"
-            ? opponent.movementTargetX : x;
-        const baselineRisk = estimateDodgeRisk(x, baseline, threats);
-        let react = opponent.dodgeTargetX !== null;
-        for (const threat of threats) {
-            if (estimateDodgeRisk(x, baseline, [threat]) <= 0) continue;
-            if (!threat.projectile.dodgeEvaluated) {
-                threat.projectile.dodgeEvaluated = true;
-                threat.projectile.dodgeAccepted = Math.random() < opponent.aiProfile.dodgeChance;
-            }
-            if (threat.projectile.dodgeAccepted) react = true;
-        }
-        if (!threats.length || !react) {
-            opponent.dodgeTargetX = null;
-            opponent.dodgeRisk = baselineRisk;
-        } else {
-            const candidates = [x, baseline];
-            if (opponent.dodgeTargetX !== null) candidates.push(opponent.dodgeTargetX);
-            for (let dest = -5; dest <= 5; dest += opponent.aiProfile.dodgeCandidateStep) candidates.push(dest);
-            for (const threat of threats) {
-                const gap = threat.hitRadius + opponent.aiProfile.dodgeMargin + opponent.aiProfile.dodgeClearance;
-                candidates.push(Math.max(-5, threat.impactX - gap),
-                    Math.min(5, threat.impactX + gap));
-            }
-            const score = dest => estimateDodgeRisk(x, dest, threats) +
-                opponent.aiProfile.dodgeTravelPenalty * Math.abs(dest - x);
-            let best = x;
-            for (const dest of candidates) {
-                if (dest >= -5 && dest <= 5 && score(dest) < score(best) - 0.000001) best = dest;
-            }
-            if (opponent.dodgeTargetX === null && baselineRisk > 0 &&
-                estimateDodgeRisk(x, best, threats) < baselineRisk) {
-                opponent.dodgeCount++;
-            }
-            opponent.dodgeTargetX = best;
-            opponent.dodgeRisk = estimateDodgeRisk(x, best, threats);
-        }
+    const p = f.aiProfile;
+    f.dodgeSenseTimer = Math.max(0,f.dodgeSenseTimer-delta);
+    f.dodgeRecoveryTimer = Math.max(0,f.dodgeRecoveryTimer-delta);
+    f.attackCommitTimer = Math.max(0,f.attackCommitTimer-delta);
+    // Once a sidestep begins, finish it at normal movement speed. The CPU
+    // cannot switch direction in response to another projectile mid-step.
+    if (f.dodgeTargetX !== null) {
+        const dx = f.dodgeTargetX-f.position.x;
+        moveCharacter(f,Math.sign(dx),Math.min(delta,Math.abs(dx)/f.moveSpeed));
+        if (Math.abs(f.dodgeTargetX-f.position.x) <= .025) finishNpcSidestep(f);
+        return true;
     }
-    if (opponent.dodgeTargetX === null) return false;
-    const difference = opponent.dodgeTargetX - x;
-    moveCharacter(opponent, Math.abs(difference) <= 0.01 ? 0 : Math.sign(difference),
-        Math.min(delta, Math.abs(difference) / opponent.moveSpeed));
-    return true;
+    // An attack windup and its brief recovery are visible openings.
+    if (f.pendingTarget !== null || f.isBarraging || f.attackCommitTimer > 0 ||
+        f.dodgeRecoveryTimer > 0 || f.dodgeSenseTimer > 0) return false;
+    f.dodgeSenseTimer = p.perceptionInterval;
+    for (const shot of perceivedIncomingShots(f,rival)) {
+        // The launch animation and marker are public, but perception takes time.
+        if (shot.npcObserved || shot.spinTime < npcReactionDelay(f)) continue;
+        shot.npcObserved = true;
+        const markerX = shot.aimReticle.x;
+        // An approximate glance ahead, not a prediction of every future position.
+        const glanceX = f.position.x + f.velocityX * .16;
+        const area = shot === rival.areaProjectile;
+        const dangerWidth = area ? 1.8 : p.perceivedDangerWidth;
+        if (Math.abs(glanceX-markerX)>dangerWidth) continue;
+        // Commit to a single direction based on the marker. If almost centered,
+        // prefer the current movement direction (or the side with more room).
+        const offset = f.position.x-markerX;
+        let stepDirection = Math.abs(offset)>.12 ? Math.sign(offset)
+            : Math.abs(f.velocityX)>.1 ? Math.sign(f.velocityX)
+            : f.position.x>0 ? -1 : 1;
+        if (5-stepDirection*f.position.x < .75) stepDirection *= -1;
+        f.dodgeTargetX = THREE.MathUtils.clamp(f.position.x+stepDirection*p.sidestepDistance,-5,5);
+        f.dodgeCount++;
+        f.lastDecision = "SIDESTEP";
+        // No attack or second reactive dodge while committing to this move.
+        const dx = f.dodgeTargetX-f.position.x;
+        moveCharacter(f,Math.sign(dx),Math.min(delta,Math.abs(dx)/f.moveSpeed));
+        if (Math.abs(f.dodgeTargetX-f.position.x)<=.025) finishNpcSidestep(f);
+        return true;
+    }
+    return false;
 }
 
 //attack initiation function
@@ -1430,71 +1588,79 @@ function startAttack(
 }
 
 
-// Estimate a target position using observed velocity, not future input.
-function estimateOpponentAim(speed, leadFactor = 1) {
-    let x = player.position.x;
-    for (let i = 0; i < 5; i++) {
-        const travelTime = Math.hypot(x - opponent.position.x,
-            player.position.z - opponent.position.z) / speed;
-        x = THREE.MathUtils.clamp(player.position.x +
-            player.velocityX * travelTime * leadFactor, -5, 5);
+// Observe at a finite cadence and use the previous observation, not the
+// live player transform at decision/release time. These values are visible
+// movement and position information rather than hidden collision data.
+function updateNpcObservation(fighter,rival,delta) {
+    fighter.npcObservationTimer -= delta;
+    if (fighter.npcObservationTimer > 0) return;
+    fighter.npcObservationTimer = .22;
+    const sample = {x:rival.position.x,z:rival.position.z,vx:rival.velocityX};
+    fighter.npcObservation = fighter.npcNextObservation || sample;
+    fighter.npcNextObservation = sample;
+}
+function estimateNpcAim(fighter,speed, observed, leadFactor = 1) {
+    const travelTime = Math.hypot(observed.x-fighter.position.x,
+        observed.z-fighter.position.z) / speed;
+    return THREE.MathUtils.clamp(observed.x+observed.vx*travelTime*leadFactor,-5,5);
+}
+function chooseNpcAttack(fighter,rival,slot,observed) {
+    const p = fighter.aiProfile;
+    const fraction = fighter.energy / fighter.maxEnergy;
+    const damage = damageAgainst(rival,getSpecialDamage(fighter, fraction));
+    const nearEdge = Math.abs(observed.x) >= p.specialEdgeThreshold;
+    const stationary = Math.abs(observed.vx) < p.movingThreshold;
+    const lethal = rival.health <= damage;
+    // Strategic fighters save specials for the first beat of a charged cycle.
+    // Desperate fighters can spend theirs on any beat, but still need charge.
+    if ((fighter.npcRhythmIndex === 0 || fighter.npcPhase === 2) &&
+        rival.health / rival.maxHealth <= p.specialTargetHealthThreshold &&
+        fighter.specialCharge >= fighter.specialProfile.maxCharge &&
+        fraction >= p.minimumSpecialEnergyFraction &&
+        (lethal || p.riskySpecial || (fraction >= p.preferredSpecialEnergyFraction && (nearEdge || stationary)))) {
+        return "special";
     }
-    return x;
+    return npcBeatAttack(fighter,slot,!stationary);
 }
-
-function chooseOpponentAttack() {
-    // Reserve specials for favorable opportunities, especially lethal shots.
-    const fraction = opponent.energy / opponent.maxEnergy;
-    const damage = getSpecialDamage(opponent, fraction);
-    const aim = opponent.specialProfile.aim === "predictive"
-        ? estimateOpponentAim(opponent.specialProfile.speed) : player.position.x;
-    const nearEdge = Math.abs(aim) >= opponent.aiProfile.specialEdgeThreshold;
-    const stationary = Math.abs(player.velocityX) < opponent.aiProfile.movingThreshold;
-    const lethal = player.health <= damage;
-    if (player.health / player.maxHealth <= opponent.aiProfile.specialTargetHealthThreshold &&
-        opponent.specialCharge >= opponent.specialProfile.maxCharge && fraction >= opponent.aiProfile.minimumSpecialEnergyFraction &&
-        (lethal || (fraction >= opponent.aiProfile.preferredSpecialEnergyFraction && (nearEdge || stationary))) &&
-        Math.random() < (lethal ? opponent.aiProfile.lethalSpecialChance : opponent.aiProfile.specialChance)) return "special";
-    const moving = Math.abs(player.velocityX) > opponent.aiProfile.movingThreshold;
-    const choices = moving
-        ? opponent.aiProfile.movingAttacks
-        : opponent.aiProfile.stationaryAttacks;
-    const allowed = choices.filter(type => Object.hasOwn(opponent.attackProfiles, type));
-    const candidates = allowed.length ? allowed : Object.keys(opponent.attackProfiles);
-    const filtered = opponent.aiProfile.avoidRepeatAttacks
-        ? candidates.filter(type => type !== opponent.lastAttackType) : candidates;
-    const pool = filtered.length ? filtered : candidates;
-    return pool[Math.floor(Math.random() * pool.length)];
-}
-
-function updateOpponentOffense(delta, dodging) {
-    if (gameOver || opponent.pendingTarget !== null ||
-        opponent.isBarraging || opponent.isAreaAttacking ||
-        opponent.recoveryTimer > 0 || opponent.attackTimer > 0) return;
-    opponentAttackTimer += delta;
-    if (opponentAttackTimer < opponent.aiProfile.attackDecisionInterval) return;
-    opponentAttackTimer = 0;
-    // Low-energy opponents are less able to return strong fire, not immobilized.
-    const opening = player.energy / player.maxEnergy <= opponent.aiProfile.openingEnergyFraction;
-    if (opponent.energy < opponent.aiProfile.minimumAttackEnergy ||
-        (opponent.energy < opponent.aiProfile.targetAttackEnergy && !opening) ||
-        (opponent.energy < opponent.maxEnergy && !opening && Math.random() < opponent.aiProfile.conserveEnergyChance)) {
-        opponent.lastDecision = "CONSERVE ENERGY";
+function updateNpcOffense(f,rival,delta,dodging) {
+    if (gameOver || f.health <= 0 || rival.health <= 0) return;
+    updateNpcObservation(f,rival,delta);
+    if (dodging || f.dodgeTargetX !== null || f.pendingTarget !== null ||
+        f.isBarraging || f.isAreaAttacking || f.recoveryTimer > 0 ||
+        f.attackTimer > 0 || f.attackCommitTimer > 0) return;
+    const rhythm = NPC_RHYTHMS[f.characterId][f.npcPhase];
+    const slot = rhythm[f.npcRhythmIndex];
+    if (f.energy/f.maxEnergy < slot.energy) {
+        f.npcReadyTime = 0;
+        f.lastDecision = "REBUILD RESERVE";
         return;
     }
-    const type = chooseOpponentAttack();
-    // Imperfect prediction allows a player to reverse direction or bait a shot.
-    const aim = (type === "special" && opponent.specialProfile.aim === "predictive") || type === "predictive" || type === "spread"
-        ? estimateOpponentAim(type === "special" ? opponent.specialProfile.speed : opponent.projectileSpeed,
-            opponent.aiProfile.aimLeadMinimum + Math.random() * opponent.aiProfile.aimLeadRange)
-        : null;
-    if (startAttack(opponent, player, type, aim)) {
-        if (dodging) opponent.attacksWhileDodging++;
-        opponent.lastAttackType = type;
-        opponent.lastDecision = (opening ? "LOW ENERGY OPENING: " : "ATTACK: ") + type;
-        opponent.aimX = aim;
-        if (type === "special") opponent.specialAttackCount++;
-        else opponent.normalAttackCount++;
+    f.npcReadyTime += delta;
+    if (f.npcReadyTime < slot.watch+difficultyFor(f).watchExtra) {
+        f.lastDecision = "WATCH";
+        return;
+    }
+    const observed = f.npcObservation;
+    const type = chooseNpcAttack(f,rival,slot,observed);
+    const predicts = type === "predictive" || (type === "special" && f.specialProfile.aim === "predictive");
+    // Spread and barrage are deliberate coverage of a last-seen lane, not
+    // repeated perfect live aim. The Auditor's prediction is intentionally imperfect.
+    const aim = predicts
+        ? estimateNpcAim(f,type === "special" ? f.specialProfile.speed : f.projectileSpeed,
+            observed,f.aiProfile.aimLeadMinimum+Math.random()*f.aiProfile.aimLeadRange)
+        : observed.x;
+    f.npcCommittedAimX = aim;
+    const manual = type === "special" || f.attackProfiles[type]?.manual;
+    if (startAttack(f,rival,type,manual ? aim : null)) {
+        recordNpcAttack(f,type);
+        f.attackCommitTimer = Math.max(.30,f.startupTimer+.18);
+        f.lastAttackType = type;
+        f.lastDecision = "ATTACK: "+type;
+        f.aimX = aim;
+        f.npcRhythmIndex = (f.npcRhythmIndex+1)%rhythm.length;
+        f.npcReadyTime = 0;
+        if (type === "special") f.specialAttackCount++;
+        else f.normalAttackCount++;
     }
 }
 
@@ -1815,7 +1981,7 @@ function launchProjectile(
 
     //Allow custom projectile colors
     const color = options.color ?? (
-    attacker.controller === "human"
+    attacker.matchRole === "player"
         ? 0xffff00
         : 0xff8800
 );
@@ -1981,6 +2147,9 @@ function startBarrage(
 
     attacker.barrageAim =
         target.position.clone();
+    if (attacker.controller === "cpu" && Number.isFinite(attacker.npcCommittedAimX)) {
+        attacker.barrageAim.x = attacker.npcCommittedAimX;
+    }
 }
 
 
@@ -2058,12 +2227,14 @@ function startAreaAttack(attacker, target) {
         Math.pow(fraction, attacker.projectileDamageExponent)
     ));
 
-    attacker.areaDodgeEvaluated = false;
 
     attacker.areaTarget = target;
 
     attacker.areaPosition =
         target.position.clone();
+    if (attacker.controller === "cpu" && Number.isFinite(attacker.npcCommittedAimX)) {
+        attacker.areaPosition.x = attacker.npcCommittedAimX;
+    }
 
     attacker.areaTimer =
         profile.duration;
@@ -2198,9 +2369,9 @@ function checkHit(projectile, previousPosition, previousRadius) {
 
 // applies damage to a character
 function applyDamage(character, damage) {
+    if (isWatching() && character.health <= 0) return;
 
-
-	damage = Math.round(damage);
+	damage = damageAgainst(character,damage);
 
     const previousHealth=character.health;
     character.health = Math.max(
@@ -2210,6 +2381,7 @@ function applyDamage(character, damage) {
 
     if (character.health === 0) {
     setVisualAction(character, "death", null, true);
+    if (isWatching()) return; // Resolve both sides after this simulation frame.
     if (character.controller === "human") {
         endGame("Defeat!");
     } else {
@@ -2221,10 +2393,17 @@ function applyDamage(character, damage) {
 }
 }
 
+function finishSpectatorFrame() {
+    if (!isWatching() || (player.health>0 && opponent.health>0)) return;
+    const winner = player.health>0 ? player : opponent.health>0 ? opponent : null;
+    const lane = winner?.matchRole==="player" ? "near" : "far";
+    endGame(winner ? winner.fighterName+" ("+lane+") wins!" : "Draw!");
+}
 //ends game
 function endGame(message) {
 
     gameOver = true;
+    document.getElementById("watchToolbar").hidden = true;
     clearShotReticles();
     // Stop locomotion on the result screen; let the defeated fighter finish its death clip.
     for (const fighter of [player, opponent]) {
@@ -2260,7 +2439,8 @@ const hitRed=new THREE.Color(0xff2519);
 const feedbackPoint=new THREE.Vector3();
 function attachShotReticle(projectile,attacker,x,z,height,area=false) {
     const element=document.createElement("div");
-    element.className="shot-reticle"+(attacker.controller==="human"?" outgoing":"")+(area?" area":"");
+    element.className="shot-reticle"+(attacker.matchRole==="player"?" outgoing":"")+(area?" area":"")
+        +(attacker.controller==="cpu" && attacker.matchDifficulty==="family"?" family-warning":"");
     feedbackLayer.appendChild(element);
     const marker={projectile,element,x,z,height};
     projectile.aimReticle=marker;
@@ -2299,7 +2479,7 @@ function renderFighterFlash(v,strength) {
     }
 }
 function fighterHud(fighter) {
-    return document.getElementById(fighter.controller==="human"?"playerHUD":"opponentHUD");
+    return document.getElementById(fighter.matchRole+"HUD");
 }
 function triggerHitFeedback(fighter,damage) {
     if (damage<=0) return;
@@ -2494,7 +2674,7 @@ scene.add(aimMarker);
 let aimMarkerTimer = 0;
 
 renderer.domElement.addEventListener("pointerdown", event => {
-    if (gameOver || event.button !== 0) return;
+    if (gameOver || isWatching() || event.button !== 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     camera.updateMatrixWorld();
     // Both lane endpoints have equal camera depth: screen X maps linearly to lane X.
@@ -2521,13 +2701,13 @@ renderer.domElement.addEventListener("pointerdown", event => {
 
 let direction = 0;
 
-let opponentAttackTimer = 0;
+
 
 function bindMovement(id, value) {
 
 	const button = document.getElementById(id);
 	button.addEventListener("pointerdown", (event) => {
-        if (gameOver) return;
+        if (gameOver || isWatching()) return;
 		event.preventDefault();
       button.setPointerCapture(event.pointerId);
       direction = value;
@@ -2543,7 +2723,7 @@ bindMovement("right", 1);
 
 document.getElementById("attack")
     .addEventListener("pointerdown", (event) => {
-
+        if (isWatching()) return;
         event.preventDefault();
             startAttack(player, opponent, player.autoAttack);
 
@@ -2559,7 +2739,7 @@ const attackControl =
 specialButton.addEventListener(
     "pointerdown",
     (event) => {
-
+        if (isWatching()) return;
         event.preventDefault();
 
         startAttack(
@@ -2611,9 +2791,14 @@ function resetFighter(character, initialState, laneZ) {
 }
 
 function beginMatch() {
+    watchPaused = false;
+    watchElapsed = 0;
+    document.getElementById("watchPause").textContent = "Pause";
+    document.getElementById("watchClock").textContent = "0:00";
+    document.getElementById("watchToolbar").hidden = !isWatching();
+    document.body.classList.toggle("watching",isWatching());
     clearCombatFeedback();
     direction = 0;
-    opponentAttackTimer = 0;
     aimMarkerTimer = 0;
     aimMarker.visible = false;
     document.getElementById("result").hidden = true;
@@ -2621,6 +2806,7 @@ function beginMatch() {
     selectionOpen = false;
     document.getElementById("selection").hidden = true;
     document.body.classList.remove("selecting");
+    document.body.dataset.controlLayout = matchControlLayout;
     gameOver = false;
     previousTime = performance.now();
     updateMatchNames();
@@ -2650,6 +2836,7 @@ function disposeFighter(fighter) {
 
 function updateMatchNames() {
     for (const [role, fighter] of [["player", player], ["opponent", opponent]]) {
+        document.querySelector("#"+role+"HUD .hud-role").textContent = isWatching() ? (role==="player"?"Near":"Far") : (role==="player"?"Player":"Opponent");
         document.getElementById(role + "Name").textContent =
             fighter.fighterName;
         document.getElementById(role + "HealthFill").style.background =
@@ -2665,6 +2852,15 @@ async function startSelectedMatch() {
     const status = document.getElementById("matchStatus");
     status.classList.remove("error");
     button.disabled = true; button.textContent = "Loading fighters…";
+    const modeInputs = [...document.querySelectorAll('input[name="match-mode"]')];
+    matchMode = modeInputs.find(input=>input.checked)?.value==="watch" ? "watch" : "play";
+    const difficultyInputs = [...document.querySelectorAll('input[name="difficulty"]')];
+    const requestedDifficulty = difficultyInputs.find(input=>input.checked)?.value;
+    matchDifficulty = isWatching() ? "standard" : (Object.hasOwn(DIFFICULTY,requestedDifficulty) ? requestedDifficulty : "family");
+    const layoutInputs = [...document.querySelectorAll('input[name="control-layout"]')];
+    const requestedLayout = layoutInputs.find(input=>input.checked)?.value;
+    matchControlLayout = CONTROL_LAYOUTS.includes(requestedLayout) ? requestedLayout : "compact-right";
+    for (const input of [...modeInputs,...difficultyInputs,...layoutInputs]) input.disabled = true;
     const keys = [...new Set([selectedFighters.player, selectedFighters.opponent])];
     try {
         // Load only the selected fighters, sequentially to limit peak memory.
@@ -2698,7 +2894,8 @@ async function startSelectedMatch() {
         status.textContent = "Could not load the fighters. Check your connection and try again.";
     } finally {
         loadingMatch = false;
-        button.disabled = false; button.textContent = "Start match";
+        button.disabled = false; button.textContent = isWatching() ? "Watch match" : "Start match";
+        for (const input of [...modeInputs,...difficultyInputs,...layoutInputs]) input.disabled = false;
     }
 }
 
@@ -2737,7 +2934,10 @@ function renderSelection() {
 }
 
 function openSelection() {
-    if (!gameOver || selectionOpen) return;
+    if ((!gameOver && !isWatching()) || selectionOpen) return;
+    gameOver = true;
+    watchPaused = false;
+    document.getElementById("watchToolbar").hidden = true;
     selectionOpen = true;
     clearCombatFeedback();
     direction = 0;
@@ -2749,6 +2949,29 @@ function openSelection() {
     renderSelection();
 }
 
+function renderMatchModeSelection() {
+    const watch = document.querySelector('input[name="match-mode"]:checked')?.value==="watch";
+    document.getElementById("playSettings").hidden = watch;
+    document.getElementById("watchInfo").hidden = !watch;
+    document.getElementById("playerChoiceTitle").textContent = watch ? "Near fighter (CPU)" : "Your fighter";
+    document.getElementById("opponentChoiceTitle").textContent = watch ? "Far fighter (CPU)" : "Opponent (CPU)";
+    document.getElementById("startMatch").textContent = watch ? "Watch match" : "Start match";
+}
+for (const input of document.querySelectorAll('input[name="match-mode"]')) {
+    input.addEventListener("change",renderMatchModeSelection);
+}
+document.getElementById("watchPause").addEventListener("click",()=>{
+    if (!isWatching() || gameOver || selectionOpen) return;
+    watchPaused = !watchPaused;
+    document.getElementById("watchPause").textContent = watchPaused ? "Resume" : "Pause";
+});
+document.getElementById("watchRestart").addEventListener("click",()=>{
+    if (!isWatching() || selectionOpen) return;
+    gameOver = true;
+    restartMatch();
+});
+document.getElementById("watchChange").addEventListener("click",openSelection);
+renderMatchModeSelection();
 document.getElementById("startMatch").addEventListener("click", startSelectedMatch);
 document.getElementById("changeFighters").addEventListener("click", openSelection);
 renderSelection();
@@ -2759,7 +2982,7 @@ restartButton.addEventListener("pointerup", restartMatch);
 restartButton.addEventListener("click", restartMatch);
 
 window.addEventListener("keydown", (event) => {
-    if (gameOver) return;
+    if (gameOver || isWatching()) return;
     if (event.key === "ArrowLeft") direction = -1;
     if (event.key === "ArrowRight") direction = 1;
 });
@@ -2793,6 +3016,7 @@ renderer.setAnimationLoop((time) => {
    previousTime = time;
 
     if (selectionOpen) return;
+    if (isWatching() && watchPaused && !gameOver) { renderer.render(scene,camera); return; }
     updateAnimatedFighter(player, delta);
     updateAnimatedFighter(opponent, delta);
     if (gameOver) {
@@ -2827,26 +3051,25 @@ renderer.setAnimationLoop((time) => {
     updateAreaAttack(opponent, delta);
     if (gameOver) return;
 
-    //Integrate evasion into the animation loop
-
-    //Update player movement
-    moveCharacter(player, direction, delta);
-
-    //Integrate NPC evasion
-    const opponentDodging =
-        updateOpponentEvasion(delta);
-
-    if (!opponentDodging) {
-
-        updateOpponentMovement(delta);
-
-    } else {
-
-        opponent.movementState = "idle";
-        opponent.movementTimer = 0.5;
+    // Both controller slots use identical AI; movement for both completes
+    // before either samples target motion or starts an attack.
+    const pairs = [[player,opponent],[opponent,player]];
+    const dodging = new Map();
+    for (const [fighter,rival] of pairs) {
+        if (fighter.health<=0) continue;
+        if (fighter.controller === "human") {
+            moveCharacter(fighter,direction,delta);
+            continue;
+        }
+        updateNpcPhase(fighter);
+        fighter.areaReuseTimer = Math.max(0,fighter.areaReuseTimer-delta);
+        const evading = updateNpcEvasion(fighter,rival,delta);
+        dodging.set(fighter,evading);
+        if (!evading) updateNpcMovement(fighter,delta);
     }
-
-    updateOpponentOffense(delta, opponentDodging);
+    for (const [fighter,rival] of pairs) {
+        if (fighter.controller === "cpu") updateNpcOffense(fighter,rival,delta,dodging.get(fighter));
+    }
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
 
@@ -2871,6 +3094,12 @@ renderer.setAnimationLoop((time) => {
         }
 	}
 
+    if (isWatching()) {
+        watchElapsed += delta;
+        const secs = Math.floor(watchElapsed);
+        document.getElementById("watchClock").textContent = Math.floor(secs/60)+":"+String(secs%60).padStart(2,"0");
+        finishSpectatorFrame();
+    }
     aimMarkerTimer = Math.max(0, aimMarkerTimer - delta);
     aimMarker.visible = aimMarkerTimer > 0;
     updateHUD();
