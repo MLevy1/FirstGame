@@ -1,0 +1,3123 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+	<title>Family Fight — v0.11 Combat Balance Test 1</title>
+	<style>
+		body {
+			margin: 0;
+			overflow: hidden;
+		}
+
+		canvas {
+			display: block
+		}
+
+		button {
+    		position: fixed;
+    		bottom: 30px;
+    		width: 75px;
+    		height: 75px;
+    		font-size: 30px;
+    		background: #333333aa;
+    		color: white;
+    		border: 1px solid white;
+    		border-radius: 12px;
+    		touch-action: none;
+    		user-select: none;
+    		z-index: 10;
+		}
+
+		#left {
+    		left: 20px;
+		}
+
+		#right {
+    		left: 110px;
+		}
+
+		* {
+    		-webkit-user-select: none;
+    		user-select: none;
+    		-webkit-touch-callout: none;
+    		-webkit-tap-highlight-color: transparent;
+    		touch-action: none;
+		}
+		
+		#attack {
+			right: 20px;
+    		font-size: 18px;
+		}
+		
+        .fighter-hud {
+            position: fixed;
+            top: 16px;
+            width: min(38vw, 240px);
+            color: white;
+            font: bold 13px Arial, sans-serif;
+            z-index: 10;
+            pointer-events: none;
+            text-shadow: 0 1px 2px #000;
+        }
+        #playerHUD { left: 16px; }
+        #opponentHUD { right: 16px; }
+        .hud-label { display: flex; justify-content: space-between; gap: 4px; margin: 3px 0; }
+        .meter { height: 12px; background: #222c; border: 1px solid #eee9; border-radius: 4px; overflow: hidden; }
+        .meter.energy { height: 7px; }
+        .meter-fill { height: 100%; width: 100%; }
+        #playerHealthFill { background: #6499ef; }
+        #opponentHealthFill { background: #ef6666; }
+        .energy .meter-fill { background: #e3ae39; }
+        .energy.full .meter-fill { background: #fff0a0; }
+        .energy.full { box-shadow: 0 0 6px #ffe58a; }
+        #attack { font-size: 16px; line-height: 1.2; }
+        #attack.attack-charged { border-color: #ffe58a; background: #786020; }
+
+		#result {
+    		position: fixed;
+    		top: 40%;
+    		left: 50%;
+    		transform: translate(-50%, -50%);
+    		text-align: center;
+    		color: white;
+    		background: #222222ee;
+    		padding: 30px;
+    		border-radius: 12px;
+    		font-family: Arial;
+    		z-index: 20;
+		}
+
+		#restart {
+    		position: static;
+    		width: 160px;
+    		height: 50px;
+    		font-size: 20px;
+		}
+		
+
+        #special {
+            right: 110px;
+            font-size: 18px;
+        }
+        
+        button.unavailable {
+            opacity: 0.4;
+        }
+
+        button.special-ready {
+            background: #883333cc;
+            border-color: #ff6666;
+        }
+
+
+        [hidden] { display: none !important; }
+        body.selecting > :is(#left, #right, #attack, #special, .fighter-hud) {
+            visibility: hidden;
+        }
+        #selection {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(ellipse at 50% 10%, #263444, #10151c 75%);
+            color: #f4f6fa;
+            font: 16px Arial, sans-serif;
+            overflow: auto;
+            touch-action: pan-y;
+            padding: 14px;
+            box-sizing: border-box;
+        }
+        .selection-panel {
+            width: min(680px, 100%);
+            box-sizing: border-box;
+            padding: clamp(14px, 3vw, 26px);
+            border: 1px solid #435162;
+            border-radius: 18px;
+            background: #161e28;
+            margin: auto;
+        }
+        .selection-panel h1 { font-size: clamp(25px, 5vw, 36px); margin: 0 0 8px; }
+        .selection-panel p { color: #aebdce; margin: 0 0 18px; line-height: 1.4; font-size: 14px; }
+        .selection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .selection-role h2 { font-size: 15px; margin: 0 0 10px; color: #c9d5e4; }
+        .fighter-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        #selection button, #changeFighters {
+            position: static; width: 100%; height: auto;
+            font: bold 16px Arial, sans-serif; padding: 11px;
+            border-radius: 10px; box-sizing: border-box; cursor: pointer;
+            touch-action: manipulation;
+        }
+        #selection .fighter-option {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; gap: 4px; font-size: 14px; min-width: 0;
+            min-height: 80px; border: 1px solid #455467; background: #212d3a;
+        }
+        #selection .fighter-option[aria-pressed="true"] {
+            border: 2px solid #c6d9f6; padding: 10px; background: #31445b;
+        }
+        .fighter-portrait {
+            display: block; width: 52px; height: 52px; flex: 0 0 auto;
+            object-fit: cover; border-radius: 7px; border: 1px solid #70829a;
+            box-sizing: border-box; pointer-events: none;
+        }
+        #selection .fighter-option[aria-pressed="true"] .fighter-portrait {
+            border-color: #d3e4ff;
+        }
+        @media (max-width: 420px) {
+            .fighter-portrait { width: 48px; height: 48px; }
+        }
+        @media (max-height: 480px) {
+            .fighter-portrait { width: 42px; height: 42px; }
+        }
+        .fighter-option span:last-child { overflow-wrap: anywhere; max-width: 100%; }
+        @media (max-width: 420px) {
+            .selection-grid { gap: 10px; }
+            .fighter-options { gap: 5px; }
+            #selection .fighter-option { padding: 6px 3px; font-size: 12px; min-height: 70px; }
+            #selection .fighter-option[aria-pressed="true"] { padding: 5px 2px; }
+        }
+        #selection #startMatch { margin-top: 18px; min-height: 50px; background: #e0ebfa; color: #172331; border-color: transparent; }
+        #selection #startMatch:disabled { opacity: .5; }
+        .difficulty-select { padding:0; border:0; margin:14px 0 0; min-width:0; }
+        .difficulty-select legend { font:bold 15px Arial,sans-serif; color:#c9d5e4; margin-bottom:7px; }
+        .difficulty-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+        .difficulty-options label { display:flex; align-items:center; gap:8px; min-height:44px;
+            border:1px solid #455467; background:#212d3a; border-radius:10px; padding:5px 10px; box-sizing:border-box;
+            font-weight:bold; cursor:pointer; touch-action:manipulation; }
+        .difficulty-options label:has(input:checked) { background:#31445b; border-color:#c6d9f6; }
+        .difficulty-options input { flex:0 0 auto; margin:0; accent-color:#a9d0ff; width:18px; height:18px; }
+        .difficulty-options small { display:block; color:#b7c7d9; font:12px Arial,sans-serif; margin-top:2px; }
+        .mode-select { margin:0 0 12px; }
+        .mode-select .difficulty-options label { min-height:36px; }
+        #watchInfo { margin:12px 0 0; }
+        @media (max-height:480px) { .mode-select { margin:0 0 6px; } .mode-select .difficulty-options label { min-height:32px; } }
+        .layout-options { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+        .layout-options label { text-align:left; font-size:13px; padding:5px 7px; gap:6px; line-height:1.15; }
+        @media (orientation:landscape) and (min-width:600px) and (max-height:500px) {
+            .match-settings { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:10px; }
+            .match-settings .difficulty-options label { font-size:12px; padding:3px 5px; gap:4px; }
+            .match-settings .difficulty-options input { width:15px; height:15px; }
+        }
+        @media (orientation:landscape) and (max-height:500px) {
+            .difficulty-select { margin-top:6px; }
+            .difficulty-select legend { margin-bottom:3px; }
+            .difficulty-options label { min-height:40px; padding:3px 8px; }
+            .difficulty-options small { font-size:11px; }
+        }
+        #changeFighters { margin-top: 10px; min-height: 44px; font-size: 15px; background: transparent; }
+        #result { width: min(290px, calc(100vw - 60px)); box-sizing: border-box; }
+        @media (max-height: 480px) {
+            #selection { padding: 8px; }
+            .selection-panel { padding: 12px 16px; }
+            .selection-panel h1 { font-size: 24px; margin-bottom: 4px; }
+            .selection-panel p { margin-bottom: 10px; }
+            .selection-role h2 { margin-bottom: 5px; }
+            #selection .fighter-option { min-height: 56px; padding: 5px 3px; flex-direction: row; gap: 4px; font-size: 13px; }
+            #selection .fighter-option[aria-pressed="true"] { padding: 4px 2px; }
+            #selection #startMatch { margin-top: 10px; min-height: 44px; }
+        }
+        html:has(body.selecting), body.selecting { touch-action: pan-y; }
+        #matchStatus { margin: 10px 0 0; font-size: 13px; color: #b5c9dc; overflow-wrap: anywhere; }
+        #matchStatus:empty { display: none; }
+        #matchStatus.error { color: #ffb0a5; }
+        #selection #startMatch { margin-top: 12px; }
+        @media (max-height: 480px) {
+            .selection-panel p { margin-bottom: 6px; }
+            #matchStatus { margin-top: 5px; }
+        }
+        /* Responsive arena presentation; gameplay coordinates remain unchanged. */
+        html { background: #555555; overflow: hidden; }
+        body { position: relative; width: var(--game-width, 100vw); height: var(--game-height, 100dvh); background: #555555; }
+        body > canvas { position: absolute; top: 0; left: 0; }
+        body > :is(#left, #right, #attack, #special, .fighter-hud, #result, #selection) { position: absolute; }
+        body {
+            --edge: 10px;
+            --control-gap: 8px;
+            --control-size: clamp(48px, calc((var(--game-width, 100vw) - 48px) / 4), 75px);
+        }
+        body > :is(#left, #right, #attack, #special) {
+            bottom: 12px; width: var(--control-size); height: var(--control-size);
+            box-sizing: border-box; padding: 3px;
+        }
+        body > #left { left: var(--edge); }
+        body > #right { left: calc(var(--edge) + var(--control-size) + var(--control-gap)); }
+        body > #attack { right: var(--edge); font-size: clamp(12px, 3.5vw, 16px); }
+        body > #special { right: calc(var(--edge) + var(--control-size) + var(--control-gap)); font-size: clamp(12px, 3.5vw, 16px); line-height: 1.2; }
+        /* One identity row and two meter rows. Meter text is printed directly
+           inside each bar, so no vertical space is reserved for separate labels. */
+        .fighter-hud {
+            top: 7px; width: min(calc((var(--game-width, 100vw) - 26px) / 2), 260px);
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+            font-size: clamp(11px, 2.8vw, 13px);
+        }
+        #playerHUD { left: var(--edge); }
+        #opponentHUD { right: var(--edge); }
+        .hud-identity {
+            grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap;
+            gap: 0 5px; min-width: 0;
+        }
+        .hud-role { font-size: 10px; font-weight: 600; opacity: .85; white-space: nowrap; }
+        .hud-name { font-size: 1em; line-height: 1.15; overflow-wrap: anywhere; }
+        .fighter-hud .meter {
+            position: relative; box-sizing: border-box; height: 17px; min-width: 0;
+            border: 1px solid #d4d4d499; border-radius: 5px; background: #242424d9;
+        }
+        .fighter-hud .health-meter { grid-column: 1 / -1; height: 19px; }
+        .fighter-hud .meter-fill { position: absolute; inset: 0 auto 0 0; }
+        .fighter-hud .hud-label {
+            position: absolute; inset: 0; z-index: 1; display: flex; align-items: center;
+            justify-content: space-between; gap: 2px; padding: 0 4px; margin: 0;
+            background: #00000055; white-space: nowrap; font-size: 10px; line-height: 1;
+            font-variant-numeric: tabular-nums; color: white;
+            text-shadow: 0 1px 2px #000, 1px 0 1px #000, -1px 0 1px #000;
+        }
+        .hud-label-prefix { display: flex; align-items: center; gap: 2px; min-width: 0; }
+        .hud-short { display: none; }
+        .hud-boost { font-size: 9px; color: #ffe8a0; }
+        .fighter-hud .health-meter .hud-label { font-size: 11px; }
+        /* In phone landscape, all three meters fit in one horizontal row.
+           This reduces the HUD to two rows without reserving side margins. */
+        body.compact-landscape {
+            --edge: 8px; --control-gap: 7px;
+            --control-size: clamp(60px, 10vw, 82px);
+        }
+        body.compact-landscape .fighter-hud {
+            top: 5px; width: min(calc((var(--game-width) - 26px) / 2), 380px);
+            grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+            gap: 3px;
+        }
+        body.compact-landscape .fighter-hud .health-meter { grid-column: auto; height: 17px; }
+        body.compact-landscape .hud-name { font-size: 12px; }
+        body.compact-landscape .hud-role { font-size: 9px; }
+        @media (max-width: 420px) {
+            .fighter-hud { gap: 3px; }
+            .fighter-hud .hud-label { font-size: 9px; padding: 0 3px; }
+            .hud-full { display: none; }
+            .hud-short { display: inline; }
+            .hud-boost { font-size: 8px; }
+        }
+        @media (min-width: 421px) {
+            body.compact-landscape .hud-full { display: none; }
+            body.compact-landscape .hud-short { display: inline; }
+        }
+        body.compact-landscape > :is(#left, #right, #attack, #special) {
+            bottom: 6px; height: clamp(46px, 14vh, 60px);
+            border-radius: 10px;
+        }
+        body.compact-landscape > :is(#attack, #special) { font-size: 12px; }
+        body.compact-landscape > :is(#left, #right) { font-size: 25px; }
+        /* Compact layout uses the same four real control elements. No copied
+           buttons or alternative input pipeline. Anchor both rows to one edge. */
+        body:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) {
+            --cluster-size: clamp(54px, 14vw, 70px);
+            --cluster-gap: 7px;
+            --cluster-edge: 10px;
+            --cluster-bottom: 12px;
+        }
+        body.compact-landscape:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) {
+            --cluster-size: clamp(46px, calc(var(--game-height, 100dvh) * .16), 60px);
+            --cluster-gap: 6px; --cluster-edge: 8px; --cluster-bottom: 6px;
+        }
+        body:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) > :is(#left,#right,#attack,#special) {
+            width:var(--cluster-size); height:var(--cluster-size);
+            bottom:var(--cluster-bottom); border-radius:11px;
+        }
+        body:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) > :is(#attack,#special) {
+            bottom:calc(var(--cluster-bottom) + var(--cluster-size) + var(--cluster-gap));
+            font-size:clamp(11px, 3vw, 15px); line-height:1.12;
+        }
+        body.compact-landscape:is([data-control-layout="compact-left"],[data-control-layout="compact-right"]) > :is(#attack,#special) { font-size:11px; }
+        body[data-control-layout="compact-left"] > :is(#left,#special) {
+            left:var(--cluster-edge); right:auto;
+        }
+        body[data-control-layout="compact-left"] > :is(#right,#attack) {
+            left:calc(var(--cluster-edge) + var(--cluster-size) + var(--cluster-gap)); right:auto;
+        }
+        body[data-control-layout="compact-right"] > :is(#right,#attack) {
+            right:var(--cluster-edge); left:auto;
+        }
+        body[data-control-layout="compact-right"] > :is(#left,#special) {
+            right:calc(var(--cluster-edge) + var(--cluster-size) + var(--cluster-gap)); left:auto;
+        }
+        body.watching > :is(#left,#right,#attack,#special) { display:none; }
+        #watchToolbar { display:flex; position:absolute; z-index:13; bottom:8px; left:50%; transform:translateX(-50%);
+            align-items:center; gap:5px; padding:5px; border-radius:12px; background:#161e28e8;
+            max-width:calc(100% - 16px); box-sizing:border-box; }
+        #watchToolbar button { position:static; width:auto; height:auto; min-height:40px; padding:6px 9px;
+            font:bold 12px Arial,sans-serif; border-radius:8px; touch-action:manipulation; white-space:nowrap; }
+        #watchClock { min-width:34px; text-align:center; color:white; font:600 14px Arial,sans-serif; font-variant-numeric:tabular-nums; }
+        @media (max-width:350px) { #watchToolbar button { padding:6px; font-size:11px; } #watchClock { font-size:12px; } }
+        #combatFeedback { position:fixed; inset:0; pointer-events:none; z-index:12; overflow:hidden; }
+        body.selecting #combatFeedback { display:none; }
+        .shot-reticle { position:absolute; width:26px; height:26px; border:2px solid currentColor;
+            border-radius:50%; transform:translate(-50%,-50%); color:#ff9b77;
+            box-shadow:0 0 0 1px #28150c, inset 0 0 0 1px #28150c, 0 0 9px #ff521966; }
+        .shot-reticle.outgoing { color:#84e9ff; box-shadow:0 0 0 1px #112b37, inset 0 0 0 1px #112b37; }
+        .shot-reticle::before,.shot-reticle::after { content:""; position:absolute; left:50%; top:50%;
+            transform:translate(-50%,-50%); background:currentColor; box-shadow:0 0 1px #000; }
+        .shot-reticle::before { width:12px; height:2px; }
+        .shot-reticle::after { width:2px; height:12px; }
+        .shot-reticle.area { width:40px; height:40px; border-style:dashed; }
+        .shot-reticle.family-warning { width:34px; height:34px; border-width:3px; color:#ffd46c;
+            box-shadow:0 0 0 2px #201808, inset 0 0 0 1px #201808, 0 0 12px #ffb83f99; }
+        .shot-reticle.family-warning.area { width:48px; height:48px; }
+        .damage-pop { position:absolute; white-space:nowrap; transform:translate(-50%,-50%); color:#ff796e;
+            font:900 clamp(20px,4vmin,32px)/1 Arial,sans-serif; letter-spacing:.02em;
+            text-shadow:1px 2px 2px #000,-1px -1px 1px #300,1px -1px 1px #300,-1px 1px 1px #300; }
+        .fighter-hud.hit-feedback .health-meter { box-shadow:0 0 12px #ff2e24; }
+    </style>
+    <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body class="selecting">
+    <div id="combatFeedback" aria-hidden="true"></div>
+    <main id="selection" aria-labelledby="selectionTitle">
+        <div class="selection-panel">
+            <h1 id="selectionTitle">Family Fight</h1>
+            <fieldset class="difficulty-select mode-select">
+                <legend>Match type</legend>
+                <div class="difficulty-options">
+                    <label><input type="radio" name="match-mode" value="play" checked><span>Play</span></label>
+                    <label><input type="radio" name="match-mode" value="watch"><span>Watch CPUs</span></label>
+                </div>
+            </fieldset>
+            <div class="selection-grid">
+                <section class="selection-role" aria-labelledby="playerChoiceTitle">
+                    <h2 id="playerChoiceTitle">Your fighter</h2>
+                    <div id="playerChoices" class="fighter-options"></div>
+                </section>
+                <section class="selection-role" aria-labelledby="opponentChoiceTitle">
+                    <h2 id="opponentChoiceTitle">Opponent (CPU)</h2>
+                    <div id="opponentChoices" class="fighter-options"></div>
+                </section>
+            </div>
+            <div class="match-settings" id="playSettings">
+            <fieldset class="difficulty-select">
+                <legend>Difficulty</legend>
+                <div class="difficulty-options">
+                    <label><input type="radio" name="difficulty" value="family" checked><span>Family<small>More time to react</small></span></label>
+                    <label><input type="radio" name="difficulty" value="standard"><span>Standard<small>Original challenge</small></span></label>
+                </div>
+            </fieldset>
+            <fieldset class="difficulty-select layout-select">
+                <legend>Controls</legend>
+                <div class="difficulty-options layout-options">
+                    <label><input type="radio" name="control-layout" value="compact-left"><span>Compact left</span></label>
+                    <label><input type="radio" name="control-layout" value="compact-right" checked><span>Compact right</span></label>
+                    <label><input type="radio" name="control-layout" value="split"><span>Split</span></label>
+                </div>
+            </fieldset>
+            </div>
+            <p id="watchInfo" hidden>Both fighters use Standard rules. Choose either fighter for each lane.</p>
+            <p id="matchStatus" role="status" aria-live="polite"></p>
+            <button id="startMatch" type="button" disabled>Start match</button>
+        </div>
+    </main>
+	<button id="left" aria-label="Move left">&lt;</button>
+	<button id="right" aria-label="Move right">&gt;</button>
+	<button id="attack">Attack</button>
+    <button id="special">Special</button>
+    <div id="watchToolbar" hidden aria-label="Spectator controls">
+        <span id="watchClock" aria-label="Elapsed match time">0:00</span>
+        <button id="watchPause" type="button">Pause</button>
+        <button id="watchRestart" type="button">Restart</button>
+        <button id="watchChange" type="button">Change fighters</button>
+    </div>
+    <div id="playerHUD" class="fighter-hud">
+        <div class="hud-identity"><span class="hud-role">Player</span><span id="playerName" class="hud-name">Player</span></div>
+        <div class="meter health-meter">
+            <div id="playerHealthFill" class="meter-fill"></div>
+            <div class="hud-label"><span>HP</span><span id="playerHealth">100 / 100</span></div>
+        </div>
+        <div id="playerEnergyMeter" class="meter energy full">
+            <div id="playerEnergyFill" class="meter-fill"></div>
+            <div class="hud-label"><span class="hud-label-prefix"><span class="hud-full">Energy</span><span class="hud-short" aria-label="Energy">EN</span><span id="playerEnergyBoost" class="hud-boost" hidden title="Manual-aim energy recharge bonus">1.5×</span></span><span id="playerEnergy">100%</span></div>
+        </div>
+        <div class="meter special-meter">
+            <div id="playerSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div>
+            <div class="hud-label"><span><span class="hud-full">Special</span><span class="hud-short" aria-label="Special">SP</span></span><span id="playerSpecial">Ready</span></div>
+        </div>
+    </div>
+    <div id="opponentHUD" class="fighter-hud">
+        <div class="hud-identity"><span class="hud-role">Opponent</span><span id="opponentName" class="hud-name">Opponent</span></div>
+        <div class="meter health-meter">
+            <div id="opponentHealthFill" class="meter-fill"></div>
+            <div class="hud-label"><span>HP</span><span id="opponentHealth">100 / 100</span></div>
+        </div>
+        <div id="opponentEnergyMeter" class="meter energy full">
+            <div id="opponentEnergyFill" class="meter-fill"></div>
+            <div class="hud-label"><span class="hud-label-prefix"><span class="hud-full">Energy</span><span class="hud-short" aria-label="Energy">EN</span></span><span id="opponentEnergy">100%</span></div>
+        </div>
+        <div class="meter special-meter">
+            <div id="opponentSpecialFill" class="meter-fill" style="width:100%;background:#e65d65"></div>
+            <div class="hud-label"><span><span class="hud-full">Special</span><span class="hud-short" aria-label="Special">SP</span></span><span id="opponentSpecial">Ready</span></div>
+        </div>
+    </div>
+
+	<div id="result" hidden>
+		<h1 id="resultText"></h1>
+		<button id="restart">Play Again</button>
+        <button id="changeFighters" type="button">Change fighters</button>
+	</div>
+<script>
+    // Prevent iOS WebKit pinch and double-tap zoom without blocking pointer controls.
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+        document.addEventListener(type, event => {
+            if (event.cancelable) event.preventDefault();
+        }, { passive: false });
+    }
+    document.addEventListener("touchmove", event => {
+        if (event.touches.length > 1 && event.cancelable) {
+            event.preventDefault();
+        }
+    }, { passive: false });
+    document.addEventListener("dblclick", event => {
+        if (event.cancelable) event.preventDefault();
+    }, { passive: false });
+</script>
+<script type="module">
+
+//Initialize threejs
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+
+//Create a scene
+const scene = new THREE.Scene();
+
+//Add a background
+scene.background = new THREE.Color(0x555555);
+
+// Neutral, two-sided arena lighting. Both fighters face opposite directions, and a single strongly directional key left one side relatively dark.
+
+const CHARACTER_LIGHTING = {
+    ambient: 1.5,
+    hemisphere: 2.8,
+    key: 2.8,
+    opposingFill: 2.8,
+    textureFill: 0.45
+};
+
+scene.add(new THREE.AmbientLight(0xffffff, CHARACTER_LIGHTING.ambient));
+
+scene.add(new THREE.HemisphereLight(0xf7f9ff, 0xc5c8d1, CHARACTER_LIGHTING.hemisphere));
+
+const keyLight = new THREE.DirectionalLight(0xffffff, CHARACTER_LIGHTING.key);
+
+keyLight.position.set(3, 5, 6); scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xffffff, CHARACTER_LIGHTING.opposingFill);
+
+fillLight.position.set(-3, 5, -6); scene.add(fillLight);
+
+//add a floor
+
+const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(80, 80),
+    new THREE.MeshBasicMaterial({color: 0x555555})
+);
+
+floor.rotation.x = -Math.PI / 2;
+
+scene.add(floor);
+
+// **** add grid ****
+const grid = new THREE.GridHelper(12, 12);
+
+grid.position.y = 0.01;
+
+scene.add(grid);
+
+// Character definitions: immutable templates, separate from match state.
+// Keep existing flat runtime properties so combat functions remain unchanged.
+function freezeDefinition(value) {
+    if (value && typeof value === "object") {
+        for (const child of Object.values(value)) freezeDefinition(child);
+        Object.freeze(value);
+    }
+    return value;
+}
+
+// Definitions and initial match snapshots contain only plain data.
+function copyFighterData(value) {
+    if (Array.isArray(value)) return value.map(copyFighterData);
+    if (value !== null && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([key, child]) =>
+            [key, copyFighterData(child)]));
+    }
+    return value;
+}
+
+const DEFAULT_FIGHTER_STATS = freezeDefinition({
+    // Physical parameters (world units are metres).
+    moveSpeed: 4,
+    bodyWidth: 0.7,
+    bodyHeight: 1.2,
+    bodyDepth: 0.4,
+    headWidth: 0.4,
+    headHeight: 0.4,
+    headDepth: 0.4,
+    projectileLaunchHeight: 1.2,
+    manualAimHeight: 0.7,
+    maxHealth: 100,
+    maxEnergy: 100,
+    energyRechargeRate: 32,
+    manualRechargeMultiplier: 1.5,
+    attackCooldown: 0,
+    attackStartup: 0,
+    projectileSpeed: 12,
+    projectileMinRadius: 0.05,
+    projectileRadius: 0.30,
+    projectileMinDamage: 1,
+    projectileDamage: 21,
+    projectileDamageExponent: 2.0,
+    barrageCount: 3,
+    barrageInterval: 0.25,
+    attackRecovery: 0,
+});
+
+// Character-specific AI personality; all defaults preserve Step 4 behavior.
+const DEFAULT_AI_PROFILE = freezeDefinition({
+    evasionQuickness: 0.60,  // Modifies real reaction time, never a chance to permit a hit.
+    sidestepDistance: 2.0,
+    perceptionInterval: 0.16,
+    perceivedDangerWidth: 1.35,
+    sidestepRecovery: 0.55,
+    idleChance: 0.45,
+    minimumIdleTime: 0.5,
+    maximumIdleTime: 1.5,
+    minimumMoveDistance: 1.5,
+    maximumMoveDistance: 4,
+    specialTargetHealthThreshold: 0.40,
+    minimumSpecialEnergyFraction: 0.65,
+    preferredSpecialEnergyFraction: 0.85,
+    specialEdgeThreshold: 4.25,
+    movingThreshold: 0.5,
+    // Lead factor = minimum + random * range (1 = full velocity prediction).
+    aimLeadMinimum: 0.65,
+    aimLeadRange: 0.35,
+    areaMinEnergyFraction: 0.55,
+    riskySpecial: false,
+    repositionEdgeThreshold: 3,
+});
+
+// Health phases modify only CPU choices, never physical stats or the shared attack engine.
+const NPC_PHASES = freezeDefinition({
+    ml1: [
+        { idleChance:.58, minimumIdleTime:.65, maximumIdleTime:1.65, evasionQuickness:.68, aimLeadMinimum:.80, aimLeadRange:.20,
+          specialTargetHealthThreshold:.40 },
+        { idleChance:.46, minimumIdleTime:.45, maximumIdleTime:1.2, evasionQuickness:.60, aimLeadMinimum:.72, aimLeadRange:.28,
+          specialTargetHealthThreshold:.55 },
+        { idleChance:.28, minimumIdleTime:.2, maximumIdleTime:.65, evasionQuickness:.43, aimLeadMinimum:.48, aimLeadRange:.37,
+          specialTargetHealthThreshold:1, minimumSpecialEnergyFraction:.48, riskySpecial:true }
+    ],
+    al: [
+        { idleChance:.41, minimumIdleTime:.5, maximumIdleTime:1.2, evasionQuickness:.59, aimLeadMinimum:.61, aimLeadRange:.30,
+          specialTargetHealthThreshold:.40 },
+        { idleChance:.31, minimumIdleTime:.3, maximumIdleTime:.9, evasionQuickness:.52, aimLeadMinimum:.53, aimLeadRange:.32,
+          specialTargetHealthThreshold:.58 },
+        { idleChance:.17, minimumIdleTime:.15, maximumIdleTime:.6, evasionQuickness:.37, aimLeadMinimum:.40, aimLeadRange:.30,
+          specialTargetHealthThreshold:1, minimumSpecialEnergyFraction:.48, riskySpecial:true }
+    ],
+    noah: [
+        { idleChance:.28, minimumIdleTime:.35, maximumIdleTime:.9, minimumMoveDistance:2, maximumMoveDistance:4.8,
+          evasionQuickness:.56, aimLeadMinimum:.52, aimLeadRange:.31 },
+        { idleChance:.20, minimumIdleTime:.25, maximumIdleTime:.65, minimumMoveDistance:2.2, maximumMoveDistance:5,
+          evasionQuickness:.48, aimLeadMinimum:.45, aimLeadRange:.31, specialTargetHealthThreshold:.58 },
+        { idleChance:.11, minimumIdleTime:.12, maximumIdleTime:.42, minimumMoveDistance:2, maximumMoveDistance:5,
+          evasionQuickness:.32, aimLeadMinimum:.32, aimLeadRange:.30, specialTargetHealthThreshold:1,
+          minimumSpecialEnergyFraction:.45, riskySpecial:true }
+    ],
+    summer: [
+        { idleChance:.53, minimumIdleTime:.6, maximumIdleTime:1.5, evasionQuickness:.65, aimLeadMinimum:.74, aimLeadRange:.26,
+          specialTargetHealthThreshold:.40 },
+        { idleChance:.42, minimumIdleTime:.4, maximumIdleTime:1.1, evasionQuickness:.57, aimLeadMinimum:.68, aimLeadRange:.27,
+          specialTargetHealthThreshold:.55 },
+        { idleChance:.24, minimumIdleTime:.2, maximumIdleTime:.65, evasionQuickness:.40, aimLeadMinimum:.48, aimLeadRange:.32,
+          specialTargetHealthThreshold:1, minimumSpecialEnergyFraction:.48, riskySpecial:true }
+    ]
+});
+// Each entry is an intentional attack beat: charge threshold, observation pause,
+ // stationary-target preferences, moving-target preferences. First beat of each
+ // cycle rebuilds the reserve; subsequent beats create the character's rhythm.
+function beat(energy,watch,still,moving=still) {
+    return {energy,watch,still,moving};
+}
+const NPC_RHYTHMS = freezeDefinition({
+    ml1: [
+        [beat(.92,.70,["predictive","direct"]),
+         beat(.88,.50,["direct","predictive"],["predictive","direct"])],
+        [beat(.82,.40,["predictive","direct"]),
+         beat(.66,.18,["barrage","predictive"])],
+        [beat(.48,.12,["barrage","predictive"]),
+         beat(.32,.08,["direct","predictive"],["predictive","direct"]),
+         beat(.46,.09,["barrage","direct"])]
+    ],
+    al: [
+        [beat(.86,.28,["direct"]),beat(.73,.10,["direct"]),beat(.75,.15,["spread","direct"])],
+        [beat(.75,.16,["direct"]),beat(.56,.08,["spread","direct"]),
+         beat(.64,.12,["direct"]),beat(.59,.09,["barrage","direct"])],
+        [beat(.60,.12,["area","direct"]),beat(.32,.05,["direct"]),
+         beat(.40,.08,["barrage","direct"]),beat(.35,.06,["spread","direct"])]
+    ],
+    noah: [
+        [beat(.83,.20,["spread","direct"]),beat(.60,.08,["barrage","spread"]),beat(.64,.09,["spread","barrage"])],
+        [beat(.70,.15,["barrage","spread"]),beat(.49,.08,["spread","barrage"]),
+         beat(.50,.08,["sweep","spread"]),beat(.45,.07,["barrage","spread"])],
+        [beat(.52,.08,["barrage","spread"]),beat(.30,.05,["spread"]),
+         beat(.33,.05,["sweep","spread"]),beat(.29,.05,["barrage","spread"])]
+    ],
+    summer: [
+        [beat(.90,.80,["direct","predictive"],["predictive","direct"]),
+         beat(.86,.45,["area","predictive"],["area","predictive"]),
+         beat(.78,.50,["predictive","direct"])],
+        [beat(.80,.45,["area","predictive"]),beat(.65,.25,["direct","predictive"],["predictive","direct"]),
+         beat(.72,.30,["spread","direct"])],
+        [beat(.66,.15,["area","barrage"]),beat(.36,.09,["barrage","direct"]),
+         beat(.42,.12,["spread","direct"]),beat(.60,.16,["area","direct"])]
+    ]
+});
+const AREA_REUSE_SECONDS = 9;
+const AREA_INTERVENING_ATTACKS = 2;
+function npcPhaseIndex(fighter) {
+    const health = fighter.health / fighter.maxHealth;
+    return health > .65 ? 0 : health > .30 ? 1 : 2;
+}
+function updateNpcPhase(fighter) {
+    const phase = npcPhaseIndex(fighter);
+    if (fighter.npcPhase === phase) return;
+    fighter.npcPhase = phase;
+    fighter.npcRhythmIndex = 0;
+    fighter.npcReadyTime = 0;
+    fighter.aiProfile = {...DEFAULT_AI_PROFILE, ...CHARACTER_ROSTER[fighter.characterId].ai,
+        ...NPC_PHASES[fighter.characterId][phase]};
+    const d = difficultyFor(fighter);
+    fighter.aiProfile.idleChance = Math.min(.95,fighter.aiProfile.idleChance+d.idleBonus);
+    fighter.aiProfile.minimumIdleTime += d.idleMinBonus;
+    fighter.aiProfile.maximumIdleTime += d.idleMaxBonus;
+    fighter.aiProfile.sidestepRecovery += d.sidestepRecoveryExtra;
+    // Do not abruptly interrupt movement or an attack already in progress.
+    if (fighter.movementState === "idle") fighter.movementTimer = Math.min(fighter.movementTimer,.15);
+}
+function npcCanUseArea(fighter) {
+    return fighter.areaReuseTimer <= 0 && fighter.attacksSinceArea >= AREA_INTERVENING_ATTACKS
+        && fighter.energy / fighter.maxEnergy >= fighter.aiProfile.areaMinEnergyFraction;
+}
+function recordNpcAttack(fighter, type) {
+    if (type === "area") {
+        fighter.areaReuseTimer = AREA_REUSE_SECONDS;
+        fighter.attacksSinceArea = 0;
+    } else {
+        fighter.attacksSinceArea = Math.min(AREA_INTERVENING_ATTACKS, fighter.attacksSinceArea+1);
+    }
+}
+// A rhythm beat has explicit fallback attacks, rather than an omniscient
+// selection of the most damaging possible shot. Unavailable area attacks
+// fall through to ordinary patterns without bypassing their existing limits.
+function npcBeatAttack(fighter, slot, moving) {
+    const preferences = moving ? slot.moving : slot.still;
+    return preferences.find(type => Object.hasOwn(fighter.attackProfiles,type)
+        && (type !== "area" || npcCanUseArea(fighter))) || "direct";
+}
+
+// Ordinary attack profiles are independent of AI and input controls.
+const DEFAULT_ATTACK_PROFILES = freezeDefinition({
+    direct: { aim: "snapshot", manual: true },
+    tracking: { aim: "tracking", manual: false },
+    predictive: { aim: "predictive", manual: true },
+    spread: { aim: "snapshot", manual: true, offsets: [-1.5, 0, 1.5], budget: 22 },
+    barrage: { aim: "snapshot", manual: false, offsets: [0, -1.5, 1.5], interval: 0.25, budget: 24 },
+    sweep: { aim: "lane", manual: false, count: 5, interval: 0.35, budget: 23 },
+    area: { aim: "snapshot", manual: false, radius: 2, minRadius: 0.5, duration: 1, damage: 20 }
+});
+
+// Special attacks have their own immutable, per-character configuration.
+// The shared engine still spends ordinary energy and one full special charge.
+const DEFAULT_SPECIAL_PROFILE = freezeDefinition({
+    name: "Special",
+    aim: "predictive", // predictive or snapshot
+    damage: 31,
+    minDamage: 2,
+    damageExponent: 1.5,
+    radius: 0.75,
+    minRadius: 0.10,
+    speed: 16,
+    startup: 0,
+    recovery: 0,
+    maxCharge: 100,
+    baseRechargeTime: 5,
+    healthExponent: 1.38,
+    projectileColor: 0xff3333,
+    attackColor: 0x990000
+});
+
+// Every fighter definition is independent of its controller and arena lane.
+const STANDARD_FIGHTER = freezeDefinition({
+    stats: DEFAULT_FIGHTER_STATS,
+    special: DEFAULT_SPECIAL_PROFILE,
+    ai: DEFAULT_AI_PROFILE,
+    attacks: Object.keys(DEFAULT_ATTACK_PROFILES),
+    autoAttack: "predictive",
+    manualAttack: "direct"
+});
+
+// Visual clip assignments and release timing are deliberately editable here.
+const CHARACTER_ROSTER = freezeDefinition({
+    ml1: { ...STANDARD_FIGHTER, name: "Ultimate Auditor", baseColor: 0x3366cc,
+        model: "ultimate_auditor.glb", projectileModel: "stapler",
+        animation: { idle: "Right_hook", idlePose: true, left: "MoveLeft", right: "MoveRight",
+            attack: "Right_hook", special: "Throw", hit: "Reaction_1", death: "Death_2",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } },
+    al: { ...STANDARD_FIGHTER, name: "Dark Disney Mom", baseColor: 0x159b91,
+        model: "dark_disney_mom.glb", projectileModel: "souvenirPin",
+        animation: { idle: "Idle", left: "MoveLeft", right: "MoveRight",
+            attack: "QuickThrow", special: "Special", hit: "Reaction", death: "Death_1",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } },
+    noah: { ...STANDARD_FIGHTER, name: "Captain Chaos", baseColor: 0xcc3333,
+        model: "captain_chaos.glb", projectileModel: "toyDinosaur",
+        animation: { idle: "Happy_Idle", left: "MoveLeft", right: "MoveRight",
+            attack: "Fight", attackTrim: 1.0, special: "Backfilp", hit: "Reaction", death: "Death",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } },
+    summer: { ...STANDARD_FIGHTER, name: "Capitalist Princess", baseColor: 0xd89128,
+        model: "capitalist_princess.glb", projectileModel: "goldBar",
+        animation: { idle: "Idle", left: "MoveLeft", right: "MoveRight",
+            attack: "Throw", special: "Uppercut", hit: null, death: "Death",
+            attackSeconds: 0.43, attackRelease: 0.19, specialSeconds: 0.90, specialRelease: 0.38 } }
+});
+// Small embedded WebP face crops from the four original character concept posters.
+const FIGHTER_PORTRAITS = Object.freeze({"ml1":"data:image/webp;base64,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","al":"data:image/webp;base64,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","noah":"data:image/webp;base64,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","summer":"data:image/webp;base64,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"});
+const ROSTER_KEYS = Object.freeze(Object.keys(CHARACTER_ROSTER));
+const MATCH_ROLES = freezeDefinition({
+    player: { controller: "human", laneZ: 5 },
+    opponent: { controller: "cpu", laneZ: -5 }
+});
+// Match difficulty is explicit, fixed for the round and captured with the
+// fighter's initial state so Play Again retains it. Standard is exact Test 3.
+const DIFFICULTY = freezeDefinition({
+    family: {cpuMove:.75,cpuShotSpeed:.65,cpuAreaTime:1.5,damageTaken:.55,
+        playerRecharge:1.5,playerMinDamage:3,playerMinRadius:.10,
+        idleBonus:.18,idleMinBonus:.25,idleMaxBonus:.55,
+        reactionExtra:.22,sidestepRecoveryExtra:.20,watchExtra:.35},
+    standard: {cpuMove:1,cpuShotSpeed:1,cpuAreaTime:1,damageTaken:1,
+        playerRecharge:1,playerMinDamage:null,playerMinRadius:null,
+        idleBonus:0,idleMinBonus:0,idleMaxBonus:0,
+        reactionExtra:0,sidestepRecoveryExtra:0,watchExtra:0}
+});
+let matchDifficulty = "family";
+let matchMode = "play";
+let watchPaused = false;
+let watchElapsed = 0;
+function isWatching() { return matchMode === "watch"; }
+let matchControlLayout = "compact-right";
+const CONTROL_LAYOUTS = ["compact-left","compact-right","split"];
+function difficultyFor(fighter) { return DIFFICULTY[fighter.matchDifficulty] || DIFFICULTY.standard; }
+function configureDifficulty(fighter, mode) {
+    fighter.matchDifficulty = mode;
+    const d = difficultyFor(fighter);
+    if (fighter.controller === "cpu") {
+        fighter.moveSpeed *= d.cpuMove;
+        fighter.projectileSpeed *= d.cpuShotSpeed;
+        fighter.specialProfile.speed *= d.cpuShotSpeed;
+        if (fighter.attackProfiles.area) fighter.attackProfiles.area.duration *= d.cpuAreaTime;
+    } else {
+        fighter.energyRechargeRate *= d.playerRecharge;
+        if (d.playerMinDamage !== null) fighter.projectileMinDamage = Math.max(fighter.projectileMinDamage,d.playerMinDamage);
+        if (d.playerMinRadius !== null) fighter.projectileMinRadius = Math.max(fighter.projectileMinRadius,d.playerMinRadius);
+    }
+}
+function damageAgainst(fighter, damage) {
+    const multiplier = fighter.controller === "human" ? difficultyFor(fighter).damageTaken : 1;
+    return damage > 0 ? Math.max(1,Math.round(damage*multiplier)) : 0;
+}
+let selectedFighters = { player: "ml1", opponent: "noah" };
+let selectionOpen = true;
+let loadingMatch = false;
+const glbLoader = new GLTFLoader();
+const fighterVisuals = new WeakMap();
+// Approved responsive presentation profiles. Shared by camera, animation and collision.
+const portraitTarget = { angle:20, divisor:10.3, zoom:1, characterScale:3.75, clearance:1,
+    hudMargin:0, sideMargin:0, verticalOffset:-12, fit:false };
+const landscapeTarget = { angle:11, divisor:6, zoom:.5, characterScale:2.75, clearance:1.1,
+    hudMargin:0, sideMargin:0, verticalOffset:-14, fit:false };
+const PRESENTATION_PROFILES = freezeDefinition(Object.fromEntries(
+    Object.entries({portrait:portraitTarget, landscape:landscapeTarget, wide:landscapeTarget})
+        .map(([mode,p])=>[mode,{...p, bodyFit:.75, projectileSize:1, farRatio:.85}])
+));
+let presentationMode = "portrait";
+function currentPresentation() { return PRESENTATION_PROFILES[presentationMode]; }
+let matchAssets = new Map();
+
+function disposeResources(roots) {
+    const geometries = new Set(), materials = new Set(), textures = new Set(), skeletons = new Set();
+    for (const root of roots) root.traverse(o => {
+        if (o.geometry) geometries.add(o.geometry);
+        if (o.material) for (const m of [].concat(o.material)) materials.add(m);
+        if (o.isSkinnedMesh && o.skeleton) skeletons.add(o.skeleton);
+    });
+    for (const m of materials) {
+        for (const v of Object.values(m)) if (v?.isTexture) textures.add(v);
+        m.dispose();
+    }
+    for (const t of textures) t.dispose();
+    for (const g of geometries) g.dispose();
+    for (const skeleton of skeletons) skeleton.dispose();
+}
+
+// Lift dark textured surfaces regardless of their facing direction.
+// Reuse the existing color map (no new textures) as a subtle constant fill;
+// preserve the original GLB alpha, base color, normal, and roughness maps.
+// Do not replace materials that already have an intentional emissive channel.
+function applyCharacterLighting(model) {
+    const visited = new Set();
+    model.traverse(object => {
+        for (const material of [].concat(object.material || [])) {
+            if (visited.has(material)) continue;
+            visited.add(material);
+            if (!material.isMeshStandardMaterial || !material.map ||
+                !material.emissive || material.emissiveMap ||
+                material.emissive.getHex() !== 0x000000) continue;
+            material.emissiveMap = material.map;
+            material.emissive.setHex(0xffffff);
+            material.emissiveIntensity = CHARACTER_LIGHTING.textureFill;
+            material.needsUpdate = true;
+        }
+    });
+}
+
+async function loadModel(key) {
+    const def = CHARACTER_ROSTER[key];
+    const url = new URL(encodeURIComponent(def.model), document.baseURI).href;
+    const gltf = await glbLoader.loadAsync(url);
+    if (!gltf.scene || !gltf.animations?.length) {
+        if (gltf.scene) disposeResources([gltf.scene]);
+        throw new Error(def.name + ": file contains no animated scene.");
+    }
+    applyCharacterLighting(gltf.scene);
+    return gltf;
+}
+
+// Keep the combat position authoritative. Preserve vertical motion / rotations but
+// remove horizontal hip travel from visual clips to avoid drifting off the hitbox.
+function inPlaceClip(original, asset, trim) {
+    let clip = original.clone();
+    if (trim) clip = THREE.AnimationUtils.subclip(clip, clip.name + "_short", 0, Math.round(trim * 30), 30);
+    for (const track of clip.tracks) {
+        if (!/hips.*\.position$/i.test(track.name)) continue;
+        const nodeName = track.name.slice(0, -".position".length);
+        const node = asset.getObjectByName(nodeName);
+        const stride = track.getValueSize();
+        if (stride !== 3) continue;
+        const x = node?.position.x ?? track.values[0];
+        const z = node?.position.z ?? track.values[2];
+        for (let i = 0; i < track.values.length; i += 3) {
+            track.values[i] = x;
+            track.values[i + 2] = z;
+        }
+    }
+    return clip;
+}
+
+function attachVisual(fighter, gltf) {
+    const def = CHARACTER_ROSTER[fighter.characterId];
+    const model = cloneSkeleton(gltf.scene);
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model, true);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    if (bounds.isEmpty() || !Number.isFinite(size.y) || size.y < 0.001) throw new Error(def.name + ": invalid model bounds");
+    const anchor = new THREE.Group(), offset = new THREE.Group();
+    offset.position.set(-center.x, -bounds.min.y, -center.z);
+    offset.add(model); anchor.add(offset);
+    // Use a shared height to preserve the combat scale.
+    const baseScale = (fighter.bodyHeight + fighter.headHeight) / size.y;
+    anchor.scale.setScalar(baseScale * currentPresentation().characterScale);
+    anchor.rotation.y = fighter.matchRole === "player" ? Math.PI : 0;
+    model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    const clips = {};
+    for (const slot of ["idle","left","right","attack","special","hit","death"]) {
+        const original = gltf.animations.find(a => a.name === def.animation[slot]);
+        if (original) clips[slot] = inPlaceClip(original, model, slot === "attack" ? def.animation.attackTrim : null);
+    }
+    for (const slot of ["idle","left","right","attack","special","death"]) {
+        if (!clips[slot]) throw new Error(def.name + ": missing clip " + def.animation[slot]);
+    }
+    const hands = {};
+    model.traverse(node => {
+        if (!node.isBone) return;
+        const name = node.name.toLowerCase();
+        for (const side of ["left","right"]) {
+            if (name.endsWith(side + "hand")) hands[side] = node;
+            if (name.endsWith(side + "handmiddle1")) hands[side + "Palm"] = node;
+        }
+    });
+    // Keep each fighter's flash materials independent, including mirror matches.
+    const clones = new Map();
+    function cloneFlashMaterial(original) {
+        if (!clones.has(original)) {
+            const material = original.clone();
+            clones.set(original, {material, color:material.color?.clone(), emissive:material.emissive?.clone(),
+                intensity:material.emissiveIntensity});
+        }
+        return clones.get(original).material;
+    }
+    model.traverse(o => {
+        if (o.isMesh && o.material) o.material = Array.isArray(o.material)
+            ? o.material.map(cloneFlashMaterial) : cloneFlashMaterial(o.material);
+    });
+    const visual = { anchor, model, baseScale, hands, flashMaterials:[...clones.values()], hitFlash:0, mixer: new THREE.AnimationMixer(model), clips,
+        config: def.animation, placeholders: [...fighter.children], action: null, state: null, oneShot: false, elapsed: 0, duration: 0 };
+    fighterVisuals.set(fighter, visual);
+    fighter.add(anchor);
+    for (const mesh of visual.placeholders) mesh.visible = false;
+    resetVisual(fighter);
+}
+
+function setVisualAction(fighter, state, seconds = null, restart = false) {
+    const v = fighterVisuals.get(fighter);
+    if (!v || !v.clips[state]) return false;
+    if (!restart && v.state === state) return true;
+    const clip = v.clips[state];
+    const oneShot = ["attack","special","hit","death"].includes(state);
+    const action = v.mixer.clipAction(clip);
+    const previous = v.action;
+    if (previous && previous !== action) previous.fadeOut(0.06);
+    action.stopFading().reset().setEffectiveWeight(1);
+    action.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
+    action.clampWhenFinished = oneShot;
+    const duration = seconds ?? clip.duration;
+    action.setEffectiveTimeScale(clip.duration / Math.max(0.01, duration));
+    if (previous && previous !== action) action.fadeIn(0.06);
+    action.play();
+    if (state === "idle" && v.config.idlePose) { action.time = 0; action.paused = true; }
+    v.action = action; v.state = state; v.oneShot = oneShot; v.elapsed = 0; v.duration = duration;
+    v.mixer.update(0);
+    return true;
+}
+
+function resetVisual(fighter) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return;
+    v.mixer.stopAllAction();
+    v.action = null; v.state = null; v.oneShot = false;
+    setVisualAction(fighter, "idle", null, true);
+}
+
+function playAttackVisual(fighter, type) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return 0;
+    const special = type === "special";
+    const slot = special ? "special" : "attack";
+    const duration = special ? v.config.specialSeconds : v.config.attackSeconds;
+    if (!setVisualAction(fighter, slot, duration, true)) return 0;
+    return special ? v.config.specialRelease : v.config.attackRelease;
+}
+
+function updateAnimatedFighter(fighter, delta) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return;
+    if (v.state === "death") { v.mixer.update(delta); return; }
+    if (v.oneShot && (v.elapsed < v.duration || fighter.pendingTarget !== null)) {
+        v.elapsed += delta; v.mixer.update(delta); return;
+    }
+    // MoveLeft/MoveRight refer to the GLB's local axes; reverse them for the near lane.
+    const vx = fighter.matchRole === "player" ? -fighter.velocityX : fighter.velocityX;
+    setVisualAction(fighter, vx < -0.02 ? "left" : vx > 0.02 ? "right" : "idle");
+    v.mixer.update(delta);
+}
+
+function detachVisual(fighter) {
+    const v = fighterVisuals.get(fighter);
+    if (!v) return;
+    v.mixer.stopAllAction(); v.mixer.uncacheRoot(v.model);
+    // Skeleton clones have independent bone textures; mesh resources are shared by match assets.
+    const skeletons = new Set();
+    v.model.traverse(o => { if (o.isSkinnedMesh && o.skeleton) skeletons.add(o.skeleton); });
+    for (const skeleton of skeletons) skeleton.dispose();
+    for (const entry of v.flashMaterials || []) entry.material.dispose();
+    fighter.remove(v.anchor);
+    for (const mesh of v.placeholders) mesh.visible = true;
+    fighterVisuals.delete(fighter);
+}
+
+function releaseMatchAssets() {
+    disposeResources([...matchAssets.values()].map(g => g.scene));
+    matchAssets.clear();
+}
+
+
+//creates character
+function createCharacter(definition) {
+    const color = definition.baseColor;
+
+	const character = new THREE.Group();
+
+	character.baseColor = color;
+    character.fighterName = definition.name;
+    // A definition can override only the parameters that differ from the defaults.
+    const stats = { ...DEFAULT_FIGHTER_STATS, ...definition.stats };
+    Object.assign(character, copyFighterData(stats));
+    character.attackProfiles = Object.fromEntries(definition.attacks.map(type => {
+        if (!Object.hasOwn(DEFAULT_ATTACK_PROFILES, type)) throw new Error("Unknown attack: " + type);
+        return [type, copyFighterData({ ...DEFAULT_ATTACK_PROFILES[type], ...definition.attackOverrides?.[type] })];
+    }));
+    character.specialProfile = copyFighterData({ ...DEFAULT_SPECIAL_PROFILE, ...definition.special });
+    character.aiProfile = copyFighterData({ ...DEFAULT_AI_PROFILE, ...definition.ai });
+    character.autoAttack = definition.autoAttack;
+    character.manualAttack = definition.manualAttack;
+    if (!character.attackProfiles[character.autoAttack] ||
+        !character.attackProfiles[character.manualAttack]?.manual) throw new Error("Invalid attack controls");
+    character.velocityX = 0;
+
+    //Assign health properties
+	character.health = character.maxHealth;
+
+    // Rechargeable offensive energy (prototype values)
+    character.energy = character.maxEnergy;
+    character.energyRechargeMultiplier = 1;
+    character.lastAttackEnergy = 0;
+    character.attackEnergyFraction = 0;
+
+	//Assign attack properties
+	character.attackTimer = 0;
+
+    character.specialCharge = character.specialProfile.maxCharge;
+
+    character.isSpecialAttacking = false;
+
+    //Establish barrage properties
+    character.isBarraging = false;
+
+    character.barrageRemaining = 0;
+    character.barrageTimer = 0;
+    character.barrageTarget = null;
+    character.barrageAim = null;
+
+    character.barragePattern = "sequential";
+    character.sweepDirection = 1;
+
+    character.isAreaAttacking = false;
+
+    character.activeAreaRadius = 0;
+    character.activeAreaDamage = 0;
+
+    character.areaTimer = 0;
+    character.areaTarget = null;
+    character.areaPosition = null;
+
+    character.areaMarker = null;
+    character.areaProjectile = null;
+
+    //Initialize the startup timer
+    character.startupTimer = 0;
+
+    //Store the pending target
+	character.pendingTarget = null;
+
+	//Store the intended target position
+	character.targetPosition = null;
+
+	//Assign a targeting property
+	character.trackingAttack = false;
+
+	//Assign recovery properties
+	character.recoveryTimer = 0;
+
+    //Create the character's body
+	const body = new THREE.Mesh(
+		new THREE.BoxGeometry(character.bodyWidth, character.bodyHeight, character.bodyDepth),
+		new THREE.MeshBasicMaterial({color: color})
+	);
+
+    //Place the character's body in the scene
+	body.position.y = character.bodyHeight / 2;
+	character.add(body);
+
+    //Create the character's head
+	const head = new THREE.Mesh(
+		new THREE.BoxGeometry(character.headWidth, character.headHeight, character.headDepth),
+		new THREE.MeshBasicMaterial({color: color})
+	);
+
+    //Place the character's head in the scene
+	head.position.y = character.bodyHeight + character.headHeight / 2;
+	character.add(head);
+
+	return character;
+}
+
+//creates projectile
+// Low-poly projectiles, constructed once and shared by all flying instances.
+// Each template is centred inside a unit bounding sphere; collision radius
+// and energy / depth scaling stay consistent with the collision rules.
+const projectileTemplates = new Map();
+function buildProjectileTemplate(kind) {
+    const model = new THREE.Group();
+    const makeMaterial = (color, roughness=.62, metalness=.08) =>
+        new THREE.MeshStandardMaterial({color, roughness, metalness});
+    const part = (geometry, material, x=0,y=0,z=0) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x,y,z); model.add(mesh); return mesh;
+    };
+    const box = (w,h,d,material,x=0,y=0,z=0) =>
+        part(new THREE.BoxGeometry(w,h,d),material,x,y,z);
+    const ellipsoid = (rx,ry,rz,material,x,y,z) => {
+        const mesh=part(new THREE.SphereGeometry(1,12,8),material,x,y,z);
+        mesh.scale.set(rx,ry,rz); return mesh;
+    };
+    const disc = (r,depth,material,x,y,z) => {
+        const m=part(new THREE.CylinderGeometry(r,r,depth,24),material,x,y,z);
+        m.rotation.x=Math.PI/2; return m;
+    };
+    const extruded = (points,depth,material,x=0,y=0,z=0,bevel=.025) => {
+        const shape=new THREE.Shape();
+        shape.moveTo(points[0][0],points[0][1]);
+        for (const [px,py] of points.slice(1)) shape.lineTo(px,py);
+        shape.closePath();
+        const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,
+            bevelSize:bevel,bevelThickness:bevel,bevelSegments:1,steps:1,curveSegments:6});
+        geometry.translate(0,0,-depth/2);
+        return part(geometry,material,x,y,z);
+    };
+    if (kind === "stapler") {
+        // An office desk stapler: elongated navy cap, open metal jaw and rubber base.
+        const navy=makeMaterial(0x244e91,.42,.14);
+        const rubber=makeMaterial(0x303744,.94,0);
+        const steel=makeMaterial(0xa5b6c7,.36,.40);
+        const dark=makeMaterial(0x202b3b,.75,0);
+        box(1.55,.15,.55,rubber,0,-.23,0);
+        box(1.42,.055,.46,steel,-.025,-.125,0);
+        box(1.31,.095,.36,steel,.04,.015,0);
+        box(.27,.30,.42,dark,.63,.035,0);
+        extruded([[-.78,.10],[-.71,.29],[-.48,.35],[.50,.34],[.75,.22],[.75,.09]],.43,navy);
+        box(.38,.055,.39,steel,-.55,.06,0);
+        box(.36,.023,.31,steel,-.55,-.08,0);
+        disc(.069,.018,steel,.56,.12,.27);
+        disc(.069,.018,steel,.56,.12,-.27);
+    } else if (kind === "souvenirPin") {
+        // Original enamel souvenir pin with a generic mouse-ear silhouette.
+        // No licensed artwork, lettering, or character face.
+        const rim=makeMaterial(0xc99324,.38,.36);
+        const enamel=makeMaterial(0x692ca0,.32,.10);
+        const teal=makeMaterial(0x1ca9ae,.35,.10);
+        const highlight=makeMaterial(0xffdc78,.42,.18);
+        for (const [x,y,r] of [[-.38,.38,.30],[.38,.38,.30],[0,-.04,.50]]) {
+            disc(r,.12,rim,x,y,0);
+            disc(r-.045,.025,y>.2?teal:enamel,x,y,.075);
+            disc(r-.045,.025,y>.2?teal:enamel,x,y,-.075);
+        }
+        const star=[];
+        for(let i=0;i<10;i++){
+            const a=Math.PI/2+i*Math.PI/5, r=i%2===0?.23:.10;
+            star.push([r*Math.cos(a),r*Math.sin(a)]);
+        }
+        extruded(star,.018,highlight,0,-.04,.10,.007);
+        extruded(star,.018,highlight,0,-.04,-.10,.007);
+        disc(.13,.10,rim,0,-.10,-.15);
+    } else if (kind === "goldBar") {
+        const gold=makeMaterial(0xc69023,.31,.46);
+        const stamp=makeMaterial(0x805718,.70,.18);
+        const glint=makeMaterial(0xf6cf68,.37,.30);
+        // Taper the upper vertices, producing the familiar cast-ingot shape.
+        const geom=new THREE.BoxGeometry(1.48,.42,.82);
+        const pos=geom.attributes.position;
+        for(let i=0;i<pos.count;i++) if(pos.getY(i)>0){
+            pos.setX(i,pos.getX(i)*.79); pos.setZ(i,pos.getZ(i)*.75);
+        }
+        pos.needsUpdate=true; geom.computeVertexNormals();
+        part(geom,gold);
+        box(1.10,.025,.56,glint,0,.22,0);
+        box(.55,.013,.23,stamp,0,.24,0);
+        box(.41,.014,.035,glint,0,.25,-.06);
+        box(.31,.014,.035,glint,0,.25,.06);
+        box(.65,.07,.014,stamp,0,-.055,.418);
+        box(.65,.07,.014,stamp,0,-.055,-.418);
+    } else if (kind === "toyDinosaur") {
+        // A chunky plastic stegosaurus toy. Bright dorsal plates make its
+        // silhouette readable even during fast barrages and on small screens.
+        const green=makeMaterial(0x2ba64e,.75,0);
+        const lighter=makeMaterial(0x7bc55c,.78,0);
+        const orange=makeMaterial(0xe69027,.68,0);
+        const eye=makeMaterial(0x20252c,.55,0);
+        const white=makeMaterial(0xf4f1d3,.65,0);
+        ellipsoid(.53,.29,.23,green,0,0,0);
+        ellipsoid(.36,.18,.19,lighter,.06,-.10,0);
+        ellipsoid(.25,.16,.15,green,.48,-.015,0);
+        ellipsoid(.21,.135,.135,green,.68,-.03,0);
+        ellipsoid(.13,.074,.11,lighter,.78,-.082,0);
+        for(const [x,z] of [[-.28,-.15],[.26,-.15],[-.28,.15],[.26,.15]]){
+            ellipsoid(.11,.21,.095,green,x,-.24,z);
+            ellipsoid(.145,.066,.11,lighter,x+.018,-.415,z);
+        }
+        // Tail taper, pointing backward and slightly upward.
+        const tail=part(new THREE.ConeGeometry(.14,.62,9),green,-.64,-.015,0);
+        tail.rotation.z=Math.PI/2+.25;
+        const tip=part(new THREE.ConeGeometry(.065,.31,8),green,-.98,.12,0);
+        tip.rotation.z=Math.PI/2+.42;
+        for(const [x,y,w,ht] of [[-.43,.16,.22,.31],[-.21,.25,.27,.40],[.06,.27,.30,.43],[.31,.20,.25,.34],[.48,.10,.18,.25]]){
+            extruded([[-w/2,0],[0,ht],[w/2,0]],.095,orange,x,y,0,.018);
+        }
+        for(const z of [-.129,.129]){
+            ellipsoid(.045,.048,.012,white,.71,.035,z);
+            ellipsoid(.022,.027,.017,eye,.72,.037,z*1.06);
+        }
+    } else {
+        part(new THREE.SphereGeometry(1,12,8),makeMaterial(0xe5b94b));
+    }
+    model.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(model);
+    const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+    // The wrapper is the rotating unit; its child has the offset centring.
+    model.position.copy(sphere.center).negate();
+    const centered=new THREE.Group(); centered.add(model);
+    centered.scale.setScalar(1/Math.max(.001,sphere.radius));
+    return centered;
+}
+function createProjectile(color, radius, kind) {
+    // Material and geometry objects are shared by instances; removal only
+    // detaches a clone, never disposes the cached resources.
+    if (!projectileTemplates.has(kind)) projectileTemplates.set(kind,buildProjectileTemplate(kind));
+    const projectile=new THREE.Group();
+    const visual=projectileTemplates.get(kind).clone(true);
+    visual.scale.multiplyScalar(radius);
+    const pivot=new THREE.Group(); pivot.add(visual);
+    projectile.add(pivot);
+    projectile.projectileModel=kind;
+    projectile.visualObject=pivot;
+    projectile.spinTime=0;
+    projectile.modelRadius=radius;
+    poseProjectile(projectile,0);
+    return projectile;
+}
+function poseProjectile(projectile, delta) {
+    if (!projectile.visualObject) return;
+    projectile.spinTime+=delta;
+    const t=projectile.spinTime;
+    // Visual exaggeration is isolated from the root collision radius.
+    const progress = projectile.simPosition
+        ? THREE.MathUtils.clamp((projectile.simPosition.z-projectile.launchZ)/(projectile.targetZ-projectile.launchZ || 1),0,1)
+        : THREE.MathUtils.clamp(t/.65,0,1);
+    const launchFactor = Math.max(2.4,Math.min(5,.35/Math.max(.001,projectile.renderRadius || projectile.modelRadius)));
+    let size = 1+(launchFactor-1)*(1-THREE.MathUtils.smoothstep(progress,.12,.48));
+    if (projectile.missPassed) {
+        projectile.missTime+=delta;
+        size=1+2.1*THREE.MathUtils.smoothstep(projectile.missTime,0,.16);
+    }
+    projectile.visualObject.scale.setScalar(size);
+    // Modest, recognisable tumbling rather than a featureless spinning blur.
+    const spin=projectile.projectileModel==="souvenirPin"?1.35:2.2;
+    projectile.visualObject.rotation.set(
+        .20+.28*Math.sin(t*1.65), .18+Math.sin(t*spin)*.95, t*spin
+    );
+}
+function detachProjectileVisual(projectile) {
+    removeShotReticle(projectile);
+    scene.remove(projectile); // geometry/materials belong to shared templates
+}
+
+// Create independent match instances; only the CPU slot receives AI runtime state.
+function initializeNpc(fighter) {
+    //Establish evasion properties
+
+    fighter.dodgeTargetX = null;
+    fighter.dodgeSenseTimer = 0;
+    fighter.dodgeRecoveryTimer = 0;
+    fighter.attackCommitTimer = 0;
+    fighter.attacksWhileDodging = 0;
+
+    //Establish movement behavior properties
+    fighter.movementState = "idle";
+    fighter.movementTimer = 0;
+    fighter.movementTargetX = 0;
+
+    fighter.lastAttackType = null;
+    fighter.npcObservationTimer = 0;
+    fighter.npcObservation = null;
+    fighter.npcNextObservation = null;
+    fighter.npcCommittedAimX = null;
+    fighter.npcPhase = -1;
+    fighter.areaReuseTimer = 0;
+    fighter.attacksSinceArea = AREA_INTERVENING_ATTACKS;
+    updateNpcPhase(fighter);
+
+    // Offensive AI runtime state.
+    fighter.lastDecision = "None";
+    fighter.dodgeCount = 0;
+    fighter.normalAttackCount = 0;
+    fighter.specialAttackCount = 0;
+    fighter.aimX = null;
+
+}
+
+function spawnFighter(key, role) {
+    if (!Object.hasOwn(CHARACTER_ROSTER, key) || !Object.hasOwn(MATCH_ROLES, role)) {
+        throw new Error("Invalid fighter or match role");
+    }
+    const fighter = createCharacter(CHARACTER_ROSTER[key]);
+    fighter.characterId = key;
+    fighter.matchRole = role;
+    fighter.controller = isWatching() ? "cpu" : MATCH_ROLES[role].controller;
+    configureDifficulty(fighter, matchDifficulty);
+    fighter.position.set(0, 0, MATCH_ROLES[role].laneZ);
+    if (fighter.controller === "cpu") initializeNpc(fighter);
+    scene.add(fighter);
+    return fighter;
+}
+
+let player = spawnFighter(selectedFighters.player, "player");
+let opponent = spawnFighter(selectedFighters.opponent, "opponent");
+
+// The CPU sees a fired shot's public target marker, not its exact collision risk.
+function perceivedIncomingShots(fighter, rival) {
+    const shots = projectiles.filter(p => p.target === fighter && p.aimReticle
+        && !p.missPassed && (p.targetZ-p.position.z)*Math.sign(p.velocity.z)>0);
+    if (rival.isAreaAttacking && rival.areaTarget === fighter && rival.areaProjectile?.aimReticle) {
+        shots.push(rival.areaProjectile);
+    }
+    return shots;
+}
+//Create the movement decision function
+function chooseNpcMovement(fighter) {
+
+    if (Math.random() < fighter.aiProfile.idleChance) {
+
+        fighter.movementState = "idle";
+
+        fighter.movementTimer =
+            fighter.aiProfile.minimumIdleTime +
+            Math.random() * (
+                fighter.aiProfile.maximumIdleTime -
+                fighter.aiProfile.minimumIdleTime
+            );
+
+        return;
+    }
+
+    fighter.movementState = "reposition";
+
+    let direction =
+        Math.random() < 0.5 ? -1 : 1;
+
+    if (fighter.position.x > fighter.aiProfile.repositionEdgeThreshold) {
+        direction = -1;
+    }
+
+    if (fighter.position.x < -fighter.aiProfile.repositionEdgeThreshold) {
+        direction = 1;
+    }
+
+    const distance =
+        fighter.aiProfile.minimumMoveDistance +
+        Math.random() * (
+            fighter.aiProfile.maximumMoveDistance -
+            fighter.aiProfile.minimumMoveDistance
+        );
+
+    fighter.movementTargetX =
+        THREE.MathUtils.clamp(
+            fighter.position.x +
+            direction * distance,
+            -5,
+            5
+        );
+}
+
+//Create the movement update function
+function updateNpcMovement(fighter,delta) {
+
+    fighter.velocityX = 0;
+
+    if (gameOver) return;
+
+    if (fighter.movementState === "idle") {
+
+        fighter.movementTimer -= delta;
+
+        if (fighter.movementTimer <= 0) {
+
+            chooseNpcMovement(fighter);
+        }
+
+        return;
+    }
+
+    if (fighter.movementState === "reposition") {
+
+        const difference =
+            fighter.movementTargetX -
+            fighter.position.x;
+
+        if (Math.abs(difference) <= 0.05) {
+
+            chooseNpcMovement(fighter);
+
+            return;
+        }
+
+        moveCharacter(
+            fighter,
+            Math.sign(difference),
+            Math.min(
+                delta,
+                Math.abs(difference) / fighter.moveSpeed
+            )
+        );
+    }
+}
+
+
+// Reaction time is a property of personality and health, not a die roll that
+// gives a player permission to hit. The same marker information is visible to
+// both the player and the CPU. No collision radii, damage scores or candidate search.
+function npcReactionDelay(fighter) {
+    return .30 + .48 * (1-fighter.aiProfile.evasionQuickness) + difficultyFor(fighter).reactionExtra;
+}
+function finishNpcSidestep(fighter) {
+    fighter.dodgeTargetX = null;
+    fighter.dodgeRecoveryTimer = fighter.aiProfile.sidestepRecovery;
+    fighter.movementState = "idle";
+    fighter.movementTimer = .30;
+}
+function updateNpcEvasion(f,rival,delta) {
+    if (gameOver) return false;
+    const p = f.aiProfile;
+    f.dodgeSenseTimer = Math.max(0,f.dodgeSenseTimer-delta);
+    f.dodgeRecoveryTimer = Math.max(0,f.dodgeRecoveryTimer-delta);
+    f.attackCommitTimer = Math.max(0,f.attackCommitTimer-delta);
+    // Once a sidestep begins, finish it at normal movement speed. The CPU
+    // cannot switch direction in response to another projectile mid-step.
+    if (f.dodgeTargetX !== null) {
+        const dx = f.dodgeTargetX-f.position.x;
+        moveCharacter(f,Math.sign(dx),Math.min(delta,Math.abs(dx)/f.moveSpeed));
+        if (Math.abs(f.dodgeTargetX-f.position.x) <= .025) finishNpcSidestep(f);
+        return true;
+    }
+    // An attack windup and its brief recovery are visible openings.
+    if (f.pendingTarget !== null || f.isBarraging || f.attackCommitTimer > 0 ||
+        f.dodgeRecoveryTimer > 0 || f.dodgeSenseTimer > 0) return false;
+    f.dodgeSenseTimer = p.perceptionInterval;
+    for (const shot of perceivedIncomingShots(f,rival)) {
+        // The launch animation and marker are public, but perception takes time.
+        if (shot.npcObserved || shot.spinTime < npcReactionDelay(f)) continue;
+        shot.npcObserved = true;
+        const markerX = shot.aimReticle.x;
+        // An approximate glance ahead, not a prediction of every future position.
+        const glanceX = f.position.x + f.velocityX * .16;
+        const area = shot === rival.areaProjectile;
+        const dangerWidth = area ? 1.8 : p.perceivedDangerWidth;
+        if (Math.abs(glanceX-markerX)>dangerWidth) continue;
+        // Commit to a single direction based on the marker. If almost centered,
+        // prefer the current movement direction (or the side with more room).
+        const offset = f.position.x-markerX;
+        let stepDirection = Math.abs(offset)>.12 ? Math.sign(offset)
+            : Math.abs(f.velocityX)>.1 ? Math.sign(f.velocityX)
+            : f.position.x>0 ? -1 : 1;
+        if (5-stepDirection*f.position.x < .75) stepDirection *= -1;
+        f.dodgeTargetX = THREE.MathUtils.clamp(f.position.x+stepDirection*p.sidestepDistance,-5,5);
+        f.dodgeCount++;
+        f.lastDecision = "SIDESTEP";
+        // No attack or second reactive dodge while committing to this move.
+        const dx = f.dodgeTargetX-f.position.x;
+        moveCharacter(f,Math.sign(dx),Math.min(delta,Math.abs(dx)/f.moveSpeed));
+        if (Math.abs(f.dodgeTargetX-f.position.x)<=.025) finishNpcSidestep(f);
+        return true;
+    }
+    return false;
+}
+
+//attack initiation function
+function startAttack(
+    attacker,
+    target,
+    attackType = "direct",
+    manualAimX = null
+) {
+
+    if (gameOver) return;
+    if (attacker.attackTimer > 0) return;
+    if (attacker.pendingTarget !== null) return;
+    if (attacker.recoveryTimer > 0) return;
+    if (attacker.isBarraging) return;
+    if (attacker.isAreaAttacking) return;
+
+    const profile = attacker.attackProfiles[attackType];
+    if (attackType !== "special" && !profile) return;
+    if (manualAimX !== null && attackType !== "special" && !profile.manual) return;
+
+    // Reject an uncharged special without spending energy or altering attack state.
+    if (attackType === "special" && attacker.specialCharge < attacker.specialProfile.maxCharge) return;
+
+    attacker.attackType = attackType;
+    attacker.energyRechargeMultiplier = attacker.controller === "human" && attackType === attacker.manualAttack && manualAimX !== null
+        ? attacker.manualRechargeMultiplier : 1;
+
+    //Modify attack initiation
+    attacker.isSpecialAttacking =
+        attackType === "special";
+
+    attacker.pendingTarget = target;
+
+    attacker.targetPosition =
+        target.position.clone();
+
+    if (manualAimX !== null && (attackType === "special" || profile.manual)) {
+        attacker.targetPosition.x = THREE.MathUtils.clamp(manualAimX, -5, 5);
+    }
+
+    attacker.explicitAim = manualAimX !== null;
+
+    attacker.trackingAttack =
+        profile?.aim === "tracking";
+
+    attacker.sweepDirection =
+        Math.random() < 0.5 ? -1 : 1;
+
+    const animationWindup = playAttackVisual(attacker, attackType);
+    attacker.startupTimer = Math.max(animationWindup,
+        attacker.isSpecialAttacking ? attacker.specialProfile.startup : attacker.attackStartup);
+
+    // Release zero-startup attacks immediately, including specials.
+    if (attacker.startupTimer <= 0) {
+        releaseAttack(attacker);
+        attacker.pendingTarget = null;
+        attacker.targetPosition = null;
+        attacker.startupTimer = 0;
+    }
+    return true;
+}
+
+
+// Observe at a finite cadence and use the previous observation, not the
+// live player transform at decision/release time. These values are visible
+// movement and position information rather than hidden collision data.
+function updateNpcObservation(fighter,rival,delta) {
+    fighter.npcObservationTimer -= delta;
+    if (fighter.npcObservationTimer > 0) return;
+    fighter.npcObservationTimer = .22;
+    const sample = {x:rival.position.x,z:rival.position.z,vx:rival.velocityX};
+    fighter.npcObservation = fighter.npcNextObservation || sample;
+    fighter.npcNextObservation = sample;
+}
+function estimateNpcAim(fighter,speed, observed, leadFactor = 1) {
+    const travelTime = Math.hypot(observed.x-fighter.position.x,
+        observed.z-fighter.position.z) / speed + .33;
+    return THREE.MathUtils.clamp(observed.x+observed.vx*travelTime*leadFactor,-5,5);
+}
+function chooseNpcAttack(fighter,rival,slot,observed) {
+    const p = fighter.aiProfile;
+    const fraction = fighter.energy / fighter.maxEnergy;
+    const damage = damageAgainst(rival,getSpecialDamage(fighter, fraction));
+    const nearEdge = Math.abs(observed.x) >= p.specialEdgeThreshold;
+    const stationary = Math.abs(observed.vx) < p.movingThreshold;
+    const lethal = rival.health <= damage;
+    // Strategic fighters save specials for the first beat of a charged cycle.
+    // Desperate fighters can spend theirs on any beat, but still need charge.
+    if ((fighter.npcRhythmIndex === 0 || fighter.npcPhase === 2) &&
+        rival.health / rival.maxHealth <= p.specialTargetHealthThreshold &&
+        fighter.specialCharge >= fighter.specialProfile.maxCharge &&
+        fraction >= p.minimumSpecialEnergyFraction &&
+        (lethal || p.riskySpecial || (fraction >= p.preferredSpecialEnergyFraction && (nearEdge || stationary)))) {
+        return "special";
+    }
+    return npcBeatAttack(fighter,slot,!stationary);
+}
+function updateNpcOffense(f,rival,delta,dodging) {
+    if (gameOver || f.health <= 0 || rival.health <= 0) return;
+    updateNpcObservation(f,rival,delta);
+    if (dodging || f.dodgeTargetX !== null || f.pendingTarget !== null ||
+        f.isBarraging || f.isAreaAttacking || f.recoveryTimer > 0 ||
+        f.attackTimer > 0 || f.attackCommitTimer > 0) return;
+    const rhythm = NPC_RHYTHMS[f.characterId][f.npcPhase];
+    const slot = rhythm[f.npcRhythmIndex];
+    if (f.energy/f.maxEnergy < slot.energy) {
+        f.npcReadyTime = 0;
+        f.lastDecision = "REBUILD RESERVE";
+        return;
+    }
+    f.npcReadyTime += delta;
+    if (f.npcReadyTime < slot.watch*.35+difficultyFor(f).watchExtra) {
+        f.lastDecision = "WATCH";
+        return;
+    }
+    const observed = f.npcObservation;
+    const type = chooseNpcAttack(f,rival,slot,observed);
+    const predicts = type === "predictive" || (type === "special" && f.specialProfile.aim === "predictive");
+    // Spread and barrage are deliberate coverage of a last-seen lane, not
+    // repeated perfect live aim. The Auditor's prediction is intentionally imperfect.
+    const aim = predicts
+        ? estimateNpcAim(f,type === "special" ? f.specialProfile.speed : f.projectileSpeed*(1+.15*(f.energy/f.maxEnergy)**2),
+            observed,f.aiProfile.aimLeadMinimum+Math.random()*f.aiProfile.aimLeadRange)
+        : type === "direct" ? estimateNpcAim(f,f.projectileSpeed*(1+.15*(f.energy/f.maxEnergy)**2),observed,.42) : observed.x;
+    f.npcCommittedAimX = aim;
+    const manual = type === "special" || f.attackProfiles[type]?.manual;
+    if (startAttack(f,rival,type,manual ? aim : null)) {
+        recordNpcAttack(f,type);
+        f.attackCommitTimer = Math.max(.30,f.startupTimer+.18 + .55*(1-f.energy/f.maxEnergy));
+        f.lastAttackType = type;
+        f.lastDecision = "ATTACK: "+type;
+        f.aimX = aim;
+        f.npcRhythmIndex = (f.npcRhythmIndex+1)%rhythm.length;
+        f.npcReadyTime = 0;
+        if (type === "special") f.specialAttackCount++;
+        else f.normalAttackCount++;
+    }
+}
+
+function releaseAttack(character) {
+
+    const target = character.pendingTarget;
+
+    // All attacks spend the shared reserve once per sequence.
+    character.lastAttackEnergy = character.energy;
+    character.attackEnergyFraction = character.energy / character.maxEnergy;
+    character.energy = 0;
+    if (character.attackType === "special") character.specialCharge = 0;
+
+    switch (character.attackType) {
+
+        case "special":
+            launchSpecialAttack(character, target);
+            break;
+
+        case "spread":
+            launchSpreadAttack(character, target);
+            break;
+
+        case "predictive":
+            if (character.explicitAim) launchProjectile(character, target, character.targetPosition);
+            else launchPredictiveAttack(character, target);
+            break;
+
+        case "barrage":
+            startBarrage(character, target);
+            break;
+
+        case "sweep":
+            startBarrage(character, target, "sweep");
+            break;
+
+        case "area":
+            startAreaAttack(character, target);
+            break;
+
+        default:
+            launchProjectile(character, target);
+            break;
+    }
+
+    if (
+        !character.isBarraging &&
+        !character.isAreaAttacking
+    ) {
+
+        character.recoveryTimer =
+            character.isSpecialAttacking
+                ? character.specialProfile.recovery
+                : character.attackRecovery;
+
+        character.attackTimer =
+            character.attackCooldown;
+
+        character.isSpecialAttacking = false;
+    }
+}
+
+//Process pending attacks
+function updateAttack(character, delta) {
+
+    character.recoveryTimer = Math.max(
+        0, character.recoveryTimer - delta
+    );
+
+    if (character.pendingTarget === null) return;
+
+    character.startupTimer -= delta;
+
+    if (character.startupTimer <= 0) {
+
+        releaseAttack(character);
+
+        character.pendingTarget = null;
+        character.targetPosition = null;
+        character.startupTimer = 0;
+    }
+}
+
+// Recharge continuously regardless of movement or attack state. A steeper damage curve rewards conserving energy.
+function updateEnergy(character, delta) {
+    if (gameOver) return;
+    character.energy = Math.min(
+        character.maxEnergy,
+        character.energy + character.energyRechargeRate * character.energyRechargeMultiplier * delta
+    );
+}
+
+
+function updateSpecialCharge(character, delta) {
+    if (gameOver || character.health <= 0) return;
+    const health = THREE.MathUtils.clamp(character.health / character.maxHealth, 0, 1);
+    character.specialCharge = Math.min(character.specialProfile.maxCharge,
+        character.specialCharge + delta * character.specialProfile.maxCharge /
+        character.specialProfile.baseRechargeTime * Math.pow(health, character.specialProfile.healthExponent));
+}
+
+function getSpecialDamage(character, fraction) {
+    return Math.round(THREE.MathUtils.lerp(character.specialProfile.minDamage,
+        character.specialProfile.damage, Math.pow(THREE.MathUtils.clamp(fraction, 0, 1), character.specialProfile.damageExponent)));
+}
+
+//Determines the color of the character based on its attack type
+function getAttackColor(character) {
+
+    switch (character.attackType) {
+
+        case "special":
+            return character.specialProfile.attackColor;
+
+        case "tracking":
+            return 0xcc33ff;
+
+        case "spread":
+            return 0xffffff;
+
+        case "predictive":
+            return 0xff33aa;
+
+        case "barrage":
+            return 0x00ccff;
+
+        case "sweep":
+            return character.sweepDirection === 1
+                ? 0xffff00
+                : 0xff00ff;
+
+        case "area":
+            return 0xff6600;
+
+        default:
+            return 0xff8800;
+    }
+}
+
+function updateHUD() {
+    for (const [name, character] of [["player", player], ["opponent", opponent]]) {
+        const healthFraction = THREE.MathUtils.clamp(character.health / character.maxHealth, 0, 1);
+        const energyFraction = THREE.MathUtils.clamp(character.energy / character.maxEnergy, 0, 1);
+        document.getElementById(name + "Health").textContent = character.health + " / " + character.maxHealth;
+        document.getElementById(name + "HealthFill").style.width = (healthFraction * 100) + "%";
+        document.getElementById(name + "Energy").textContent = Math.floor(energyFraction * 100) + "%";
+        document.getElementById(name + "EnergyFill").style.width = (energyFraction * 100) + "%";
+        document.getElementById(name + "EnergyMeter").classList.toggle("full", energyFraction >= 1);
+        const specialFraction = character.specialCharge / character.specialProfile.maxCharge;
+        document.getElementById(name + "Special").textContent = specialFraction >= 1 ? "Ready" : Math.floor(specialFraction * 100) + "%";
+        document.getElementById(name + "SpecialFill").style.width = (specialFraction * 100) + "%";
+        if (name === "player") document.getElementById("playerEnergyBoost").hidden = character.energyRechargeMultiplier <= 1;
+    }
+}
+
+function updateControls() {
+
+    const busy =
+        gameOver ||
+        player.pendingTarget !== null ||
+        player.recoveryTimer > 0 ||
+        player.isBarraging ||
+        player.isAreaAttacking;
+
+    const attackReady =
+        !busy &&
+        player.attackTimer <= 0;
+
+    const specialReady =
+        attackReady &&
+        player.specialCharge >= player.specialProfile.maxCharge;
+
+    attackControl.classList.toggle(
+        "unavailable",
+        !attackReady
+    );
+
+    specialButton.classList.toggle(
+        "unavailable",
+        !specialReady
+    );
+
+    specialButton.classList.toggle(
+        "special-ready",
+        specialReady
+    );
+
+    attackControl.classList.toggle("attack-charged", attackReady && player.energy >= player.maxEnergy);
+
+    if (player.attackTimer > 0) {
+
+        attackControl.textContent =
+            player.attackTimer.toFixed(1);
+
+    } else {
+
+        const fraction = THREE.MathUtils.clamp(player.energy / player.maxEnergy, 0, 1);
+        const profile = player.attackProfiles[player.autoAttack];
+        const count = profile.offsets?.length ?? profile.count ?? 1;
+        const minimum = count > 1 ? count : player.projectileMinDamage;
+        const maximum = profile.budget ?? profile.damage ?? player.projectileDamage;
+        const nextDamage = Math.max(minimum, Math.round(THREE.MathUtils.lerp(
+            minimum, maximum, Math.pow(fraction, player.projectileDamageExponent)
+        )));
+        attackControl.textContent = attackReady ? "Attack · " + nextDamage + " HP" : "Attack";
+    }
+
+    specialButton.textContent = player.specialCharge >= player.specialProfile.maxCharge
+        ? player.specialProfile.name + " · " + getSpecialDamage(player, player.energy / player.maxEnergy) + " HP"
+        : player.specialProfile.name + " · " + Math.floor(100 * player.specialCharge / player.specialProfile.maxCharge) + "%";
+}
+
+//examines the character's existing attack properties to determine its appearance
+function updateCharacterVisuals(character) {
+
+    let color = character.baseColor;
+
+    if (
+        character.pendingTarget !== null ||
+        character.isBarraging ||
+        character.isAreaAttacking
+    ) {
+
+        color = getAttackColor(character);
+
+    } else if (character.recoveryTimer > 0) {
+
+        color = 0x999999;
+    }
+
+    const visual = fighterVisuals.get(character);
+    for (const mesh of visual?.placeholders ?? character.children) {
+        if (mesh.material?.color) mesh.material.color.set(color);
+    }
+}
+
+// Sample the animated palm at the actual release pose. Uncalibrated clips
+// choose the hand reaching furthest toward the target; Right_hook is explicit.
+function releaseHandOffset(attacker, target) {
+    const visual = fighterVisuals.get(attacker);
+    if (!visual) return new THREE.Vector3(0, attacker.projectileLaunchHeight, 0);
+    attacker.updateMatrixWorld(true);
+    const scale = currentPresentation().characterScale;
+    const forward = Math.sign(target.position.z - attacker.position.z);
+    const candidates = [];
+    for (const side of ["left","right"]) {
+        const hand = visual.hands[side];
+        if (!hand) continue;
+        const position = hand.getWorldPosition(new THREE.Vector3());
+        const palm = visual.hands[side+"Palm"];
+        if (palm) position.lerp(palm.getWorldPosition(new THREE.Vector3()), .55);
+        const offset = position.sub(attacker.position).divideScalar(scale);
+        if (Number.isFinite(offset.x+offset.y+offset.z)) candidates.push({side,offset,score:offset.z*forward + .15*offset.y});
+    }
+    if (!candidates.length) return new THREE.Vector3(0, attacker.projectileLaunchHeight, 0);
+    const rightHook = visual.state === "attack" && visual.config.attack === "Right_hook";
+    if (rightHook) {
+        const right = candidates.find(c=>c.side==="right");
+        if (right) return right.offset;
+    }
+    candidates.sort((a,b)=>b.score-a.score);
+    return candidates[0].offset;
+}
+
+// The near lane faces the camera at z=+5. Orthographic framing remains
+// stable, but the projectile has a configurable depth-dependent visual size.
+function projectileDepthScale(z) {
+    const profile = currentPresentation();
+    const near = THREE.MathUtils.clamp((z + 5) / 10, 0, 1);
+    return profile.projectileSize * THREE.MathUtils.lerp(profile.farRatio, 1, near);
+}
+function bodyCollisionRadii(fighter) {
+    const p = currentPresentation();
+    const factor = p.characterScale * p.bodyFit;
+    return {x:fighter.bodyWidth*.5*factor, z:fighter.bodyDepth*.5*factor,
+        height:(fighter.bodyHeight + fighter.headHeight)*p.characterScale};
+}
+
+// Keep the centre-to-centre timing; display the path from palm to torso.
+function syncProjectileVisual(projectile) {
+    const p = projectile.simPosition;
+    const t = THREE.MathUtils.clamp((p.z-projectile.launchZ)/(projectile.targetZ-projectile.launchZ || 1),0,1);
+    const scale = currentPresentation().characterScale;
+    const offsetWeight = 1-t;
+    projectile.position.set(
+        p.x + projectile.releaseOffset.x*scale*offsetWeight,
+        scale*(projectile.releaseOffset.y*offsetWeight + projectile.impactHeight*t),
+        p.z + projectile.releaseOffset.z*scale*offsetWeight
+    );
+    const depthScale = projectileDepthScale(projectile.position.z);
+    projectile.scale.setScalar(depthScale);
+    projectile.renderRadius = projectile.radius * depthScale;
+}
+
+//lauches projectile
+function launchProjectile(
+    attacker,
+    target,
+    aimPosition = null,
+    options = {}
+) {
+
+    //Prevent attacks after the game is over
+    if (gameOver) return;
+
+    // Use the energy snapshot taken once at attack release.
+    const fraction = THREE.MathUtils.clamp(attacker.attackEnergyFraction, 0, 1);
+    const radius = options.radius ?? THREE.MathUtils.lerp(
+        attacker.projectileMinRadius, attacker.projectileRadius, fraction
+    );
+    const damage = options.damage ?? Math.round(THREE.MathUtils.lerp(
+        attacker.projectileMinDamage, attacker.projectileDamage,
+        Math.pow(fraction, attacker.projectileDamageExponent)
+    ));
+
+    const speed =
+        options.speed ?? attacker.projectileSpeed * (options.damage === undefined ? 1+.15*fraction*fraction : 1);
+
+    //Allow custom projectile colors
+    const color = options.color ?? (
+    attacker.matchRole === "player"
+        ? 0xffff00
+        : 0xff8800
+);
+
+    //Use the configurable radius
+    const projectile = createProjectile(
+        color,
+        radius,
+        CHARACTER_ROSTER[attacker.characterId].projectileModel
+    );
+
+    projectile.radius = radius;
+
+    projectile.simPosition = attacker.position.clone();
+    projectile.simPosition.y = attacker.projectileLaunchHeight;
+    projectile.launchZ = attacker.position.z;
+    projectile.targetZ = target.position.z;
+    projectile.impactHeight = target.projectileLaunchHeight;
+    projectile.releaseOffset = releaseHandOffset(attacker, target);
+
+    projectile.target = target;
+
+    //Use configurable damage
+    projectile.damage = damage;
+
+    //Use the stored position
+    const destination = aimPosition !== null
+        ? aimPosition.clone()
+        : attacker.trackingAttack
+            ? target.position.clone()
+            : attacker.targetPosition.clone();
+
+    destination.y = attacker.projectileLaunchHeight;
+
+    projectile.velocity = destination
+        .sub(projectile.simPosition)
+        .normalize()
+        .multiplyScalar(speed);
+
+    syncProjectileVisual(projectile);
+    poseProjectile(projectile,0);
+    scene.add(projectile);
+    // Lock the marker to the actual crossing of the target lane, not the moving fighter.
+    if (Math.abs(projectile.velocity.z)>1e-6) {
+        const aimX=projectile.simPosition.x+projectile.velocity.x*(projectile.targetZ-projectile.launchZ)/projectile.velocity.z;
+        attachShotReticle(projectile,attacker,aimX,projectile.targetZ,projectile.impactHeight);
+    }
+    projectiles.push(projectile);
+
+    return projectile;
+}
+
+// Allocate one damage budget across the entire volley. Each shot retains 1 HP minimum.
+function getVolleyShotOptions(attacker, count, index) {
+    const fraction = THREE.MathUtils.clamp(attacker.attackEnergyFraction, 0, 1);
+    const budget = Math.max(count, Math.round(THREE.MathUtils.lerp(
+        count, attacker.attackProfiles[attacker.attackType].budget ?? attacker.projectileDamage,
+        Math.pow(fraction, attacker.projectileDamageExponent)
+    )));
+    return {
+        damage: Math.floor(budget / count) + (index < budget % count ? 1 : 0),
+        radius: THREE.MathUtils.lerp(attacker.projectileMinRadius,
+            attacker.projectileRadius, fraction / count)
+    };
+}
+
+function launchSpreadAttack(attacker, target) {
+
+    const center = attacker.trackingAttack
+        ? target.position.clone()
+        : attacker.targetPosition.clone();
+
+    const offsets = attacker.attackProfiles.spread.offsets;
+
+    for (const [index, offset] of offsets.entries()) {
+
+        const aimPosition = center.clone();
+
+        aimPosition.x += offset;
+
+        launchProjectile(
+            attacker,
+            target,
+            aimPosition,
+            getVolleyShotOptions(attacker, offsets.length, index)
+        );
+    }
+}
+
+function launchPredictiveAttack(attacker, target) {
+
+    const aimPosition = target.position.clone();
+    const shotSpeed = attacker.projectileSpeed * (1 + .15 * attacker.attackEnergyFraction ** 2);
+
+    let travelTime =
+        attacker.position.distanceTo(
+            target.position
+        ) / shotSpeed;
+
+    for (let i = 0; i < 5; i++) {
+
+        aimPosition.x = THREE.MathUtils.clamp(
+            target.position.x +
+            target.velocityX * travelTime,
+            -5,
+            5
+        );
+
+        travelTime =
+            attacker.position.distanceTo(
+                aimPosition
+            ) / shotSpeed;
+    }
+
+    launchProjectile(
+        attacker,
+        target,
+        aimPosition
+    );
+}
+
+//Special attack execution and recovery
+function launchSpecialAttack(attacker, target) {
+    const aim = attacker.targetPosition.clone();
+    if (!attacker.explicitAim && attacker.specialProfile.aim === "predictive") {
+        for (let i = 0; i < 5; i++) {
+            const travel = attacker.position.distanceTo(aim) / attacker.specialProfile.speed;
+            aim.x = THREE.MathUtils.clamp(target.position.x + target.velocityX * travel, -5, 5);
+        }
+    }
+    launchProjectile(
+        attacker,
+        target,
+        aim,
+        {
+            radius: THREE.MathUtils.lerp(attacker.specialProfile.minRadius, attacker.specialProfile.radius, attacker.attackEnergyFraction),
+            damage: getSpecialDamage(attacker, attacker.attackEnergyFraction),
+            speed: attacker.specialProfile.speed,
+            color: attacker.specialProfile.projectileColor
+        }
+    );
+}
+
+function startBarrage(
+    attacker,
+    target,
+    pattern = "sequential"
+) {
+
+    attacker.isBarraging = true;
+
+    attacker.barragePattern = pattern;
+
+    const profile = attacker.attackProfiles[attacker.attackType];
+    attacker.barrageCount = pattern === "sweep" ? profile.count : profile.offsets.length;
+    attacker.barrageInterval = profile.interval;
+
+    attacker.barrageRemaining =
+        attacker.barrageCount;
+
+    attacker.barrageTimer = 0;
+
+    attacker.barrageTarget = target;
+
+    attacker.barrageAim =
+        target.position.clone();
+    if (attacker.controller === "cpu" && Number.isFinite(attacker.npcCommittedAimX)) {
+        attacker.barrageAim.x = attacker.npcCommittedAimX;
+    }
+}
+
+
+function updateBarrage(character, delta) {
+
+    if (gameOver) return;
+    if (!character.isBarraging) return;
+
+    character.barrageTimer -= delta;
+
+    while (
+        character.barrageTimer <= 0 &&
+        character.barrageRemaining > 0
+    ) {
+
+        const shotIndex =
+            character.barrageCount -
+            character.barrageRemaining;
+
+        const aimPosition =
+            character.barrageAim.clone();
+
+        if (character.barragePattern === "sweep") {
+
+            const progress =
+                character.barrageCount > 1 ? shotIndex / (character.barrageCount - 1) : 0.5;
+
+            aimPosition.x =
+                character.sweepDirection *
+                (-5 + progress * 10);
+
+        } else {
+
+            const offsets = character.attackProfiles.barrage.offsets;
+
+            aimPosition.x +=
+                offsets[shotIndex % offsets.length];
+        }
+
+        launchProjectile(
+            character,
+            character.barrageTarget,
+            aimPosition,
+            getVolleyShotOptions(character, character.barrageCount, shotIndex)
+        );
+
+        character.barrageRemaining--;
+
+        character.barrageTimer +=
+            character.barrageInterval;
+
+        if (character.barrageRemaining === 0) {
+
+            character.isBarraging = false;
+            character.barrageTarget = null;
+            character.barrageAim = null;
+
+            character.recoveryTimer =
+                character.attackRecovery;
+
+            character.attackTimer =
+                character.attackCooldown;
+        }
+    }
+}
+
+function startAreaAttack(attacker, target) {
+
+    attacker.isAreaAttacking = true;
+    const profile = attacker.attackProfiles.area;
+    const fraction = THREE.MathUtils.clamp(attacker.attackEnergyFraction, 0, 1);
+    attacker.activeAreaRadius = THREE.MathUtils.lerp(profile.minRadius, profile.radius, fraction);
+    attacker.activeAreaDamage = Math.round(THREE.MathUtils.lerp(
+        attacker.projectileMinDamage, profile.damage,
+        Math.pow(fraction, attacker.projectileDamageExponent)
+    ));
+
+
+    attacker.areaTarget = target;
+
+    attacker.areaPosition =
+        target.position.clone();
+    if (attacker.controller === "cpu" && Number.isFinite(attacker.npcCommittedAimX)) {
+        attacker.areaPosition.x = attacker.npcCommittedAimX;
+    }
+
+    attacker.areaTimer =
+        profile.duration;
+
+    const marker = new THREE.Mesh(
+        new THREE.PlaneGeometry(
+            attacker.activeAreaRadius * 2,
+            1.5
+        ),
+        new THREE.MeshBasicMaterial({
+            color: 0xff3333,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false
+        })
+    );
+
+    marker.rotation.x = -Math.PI / 2;
+
+    marker.position.copy(
+        attacker.areaPosition
+    );
+
+    marker.position.y = 0.03;
+
+    scene.add(marker);
+
+    attacker.areaMarker = marker;
+
+    const projectile = createProjectile(
+        0xff8800,
+        0.5,
+        CHARACTER_ROSTER[attacker.characterId].projectileModel
+    );
+
+    projectile.position.copy(
+        attacker.areaPosition
+    );
+
+    projectile.position.y = areaDropHeight(target);
+
+    scene.add(projectile);
+
+    attacker.areaProjectile = projectile;
+    attachShotReticle(projectile,attacker,attacker.areaPosition.x,attacker.areaPosition.z,target.projectileLaunchHeight,true);
+}
+
+function areaDropHeight(target) {
+    return Math.max(5, (target.bodyHeight+target.headHeight)*currentPresentation().characterScale+1.0);
+}
+function updateAreaAttack(character, delta) {
+
+    if (gameOver) return;
+    if (!character.isAreaAttacking) return;
+
+    character.areaTimer -= delta;
+
+    const progress = THREE.MathUtils.clamp(
+        1 - character.areaTimer /
+            character.attackProfiles.area.duration,
+        0, 1
+    );
+
+    character.areaProjectile.position.y = THREE.MathUtils.lerp(areaDropHeight(character.areaTarget), .5, progress);
+    poseProjectile(character.areaProjectile,delta);
+
+    if (character.areaTimer <= 0) {
+
+        const difference = Math.abs(
+            character.areaTarget.position.x -
+            character.areaPosition.x
+        );
+
+        if (difference <= character.activeAreaRadius) {
+
+            applyDamage(
+                character.areaTarget,
+                character.activeAreaDamage
+            );
+        }
+
+        scene.remove(character.areaMarker);
+        detachProjectileVisual(character.areaProjectile);
+
+        character.areaMarker.geometry.dispose();
+        character.areaMarker.material.dispose();
+
+        character.areaMarker = null;
+        character.areaProjectile = null;
+        character.areaTarget = null;
+        character.areaPosition = null;
+
+        character.isAreaAttacking = false;
+
+        character.recoveryTimer =
+            character.attackRecovery;
+
+        character.attackTimer =
+            character.attackCooldown;
+    }
+}
+
+// Swept intersection in an expanded upright elliptical body volume.
+// Test the *drawn* projectile path, not the separate timing coordinates.
+// This prevents a fast small projectile jumping through the target in one frame.
+function segmentHitsBody(from, to, target, radius) {
+    const body = bodyCollisionRadii(target);
+    const rx = body.x + radius, rz = body.z + radius;
+    const ax = (from.x-target.position.x)/rx, az = (from.z-target.position.z)/rz;
+    const bx = (to.x-from.x)/rx, bz = (to.z-from.z)/rz;
+    const aa = bx*bx+bz*bz, bb=2*(ax*bx+az*bz), cc=ax*ax+az*az-1;
+    let enter=0, exit=1;
+    if (aa < 1e-12) {
+        if (cc > 0) return false;
+    } else {
+        const disc=bb*bb-4*aa*cc;
+        if (disc < 0) return false;
+        enter=Math.max(enter,(-bb-Math.sqrt(disc))/(2*aa));
+        exit=Math.min(exit,(-bb+Math.sqrt(disc))/(2*aa));
+        if (enter>exit) return false;
+    }
+    const low=target.position.y-radius, high=target.position.y+body.height+radius;
+    const dy=to.y-from.y;
+    if (Math.abs(dy)<1e-9) return from.y>=low && from.y<=high;
+    const t0=(low-from.y)/dy, t1=(high-from.y)/dy;
+    return Math.max(enter, Math.min(t0,t1)) <= Math.min(exit, Math.max(t0,t1));
+}
+function checkHit(projectile, previousPosition, previousRadius) {
+    return segmentHitsBody(previousPosition, projectile.position, projectile.target,
+        Math.max(previousRadius, projectile.renderRadius));
+}
+
+// applies damage to a character
+function applyDamage(character, damage) {
+    if (isWatching() && character.health <= 0) return;
+
+	damage = damageAgainst(character,damage);
+
+    const previousHealth=character.health;
+    character.health = Math.max(
+        0, character.health - damage
+    );
+    triggerHitFeedback(character,previousHealth-character.health);
+
+    if (character.health === 0) {
+    setVisualAction(character, "death", null, true);
+    if (isWatching()) return; // Resolve both sides after this simulation frame.
+    if (character.controller === "human") {
+        endGame("Defeat!");
+    } else {
+        endGame("Victory!");
+    }
+} else {
+    const v = fighterVisuals.get(character);
+    if (v && character.pendingTarget === null && !v.oneShot) setVisualAction(character, "hit", 0.42, true);
+}
+}
+
+function finishSpectatorFrame() {
+    if (!isWatching() || (player.health>0 && opponent.health>0)) return;
+    const winner = player.health>0 ? player : opponent.health>0 ? opponent : null;
+    const lane = winner?.matchRole==="player" ? "near" : "far";
+    endGame(winner ? winner.fighterName+" ("+lane+") wins!" : "Draw!");
+}
+//ends game
+function endGame(message) {
+
+    gameOver = true;
+    document.getElementById("watchToolbar").hidden = true;
+    clearShotReticles();
+    // Stop locomotion on the result screen; let the defeated fighter finish its death clip.
+    for (const fighter of [player, opponent]) {
+        fighter.velocityX = 0;
+        if (fighter.health > 0) setVisualAction(fighter, "idle", null, true);
+    }
+    updateHUD();
+
+    updateControls();
+
+    document.getElementById("resultText")
+        .textContent = message;
+
+    document.getElementById("result")
+        .hidden = false;
+}
+
+//removes used projectiles
+function removeProjectile(index) {
+
+    const projectile = projectiles[index];
+
+    detachProjectileVisual(projectile);
+
+    projectiles.splice(index, 1);
+}
+
+//stores active projectiles
+const projectiles = [];
+const feedbackLayer=document.getElementById("combatFeedback");
+const shotReticles=new Set(), damagePops=[];
+const hitRed=new THREE.Color(0xff2519);
+const feedbackPoint=new THREE.Vector3();
+function attachShotReticle(projectile,attacker,x,z,height,area=false) {
+    const element=document.createElement("div");
+    element.className="shot-reticle"+(attacker.matchRole==="player"?" outgoing":"")+(area?" area":"")
+        +(attacker.controller==="cpu" && attacker.matchDifficulty==="family"?" family-warning":"");
+    feedbackLayer.appendChild(element);
+    const marker={projectile,element,x,z,height};
+    projectile.aimReticle=marker;
+    shotReticles.add(marker);
+    positionShotReticle(marker,renderer.domElement.getBoundingClientRect());
+}
+function removeShotReticle(projectile) {
+    const marker=projectile.aimReticle;
+    if (!marker) return;
+    marker.element.remove(); shotReticles.delete(marker); projectile.aimReticle=null;
+}
+function clearShotReticles() {
+    for (const marker of shotReticles) removeShotReticle(marker.projectile);
+}
+function screenPoint(x,y,z,rect) {
+    feedbackPoint.set(x,y,z).project(camera);
+    return {x:rect.left+(feedbackPoint.x+1)*rect.width*.5,
+        y:rect.top+(1-feedbackPoint.y)*rect.height*.5,
+        visible:Math.abs(feedbackPoint.x)<=1 && Math.abs(feedbackPoint.y)<=1 && Math.abs(feedbackPoint.z)<=1};
+}
+function positionShotReticle(marker,rect) {
+    const p=screenPoint(marker.x,marker.height*currentPresentation().characterScale,marker.z,rect);
+    marker.element.hidden=!p.visible;
+    if (p.visible) {
+        marker.element.style.left=p.x+"px";
+        marker.element.style.top=p.y+"px";
+    }
+}
+function renderFighterFlash(v,strength) {
+    for (const e of v.flashMaterials || []) {
+        if (e.color) e.material.color.copy(e.color).lerp(hitRed,strength*.9);
+        if (e.emissive) {
+            e.material.emissive.copy(e.emissive).lerp(hitRed,strength);
+            e.material.emissiveIntensity=THREE.MathUtils.lerp(e.intensity,1.25,strength);
+        }
+    }
+}
+function fighterHud(fighter) {
+    return document.getElementById(fighter.matchRole+"HUD");
+}
+function triggerHitFeedback(fighter,damage) {
+    if (damage<=0) return;
+    const v=fighterVisuals.get(fighter);
+    if (v) { v.hitFlash=.24; renderFighterFlash(v,1); }
+    fighterHud(fighter).classList.add("hit-feedback");
+    const element=document.createElement("div");
+    element.className="damage-pop";
+    element.textContent="−"+damage+" HP";
+    feedbackLayer.appendChild(element);
+    const offset=damagePops.filter(p=>p.fighter===fighter && p.age<.25).length*18;
+    damagePops.push({fighter,element,age:0,offset});
+    positionDamagePop(damagePops[damagePops.length-1],renderer.domElement.getBoundingClientRect());
+}
+function positionDamagePop(pop,rect) {
+    const f=pop.fighter;
+    const height=(f.bodyHeight+f.headHeight)*currentPresentation().characterScale*.90;
+    const p=screenPoint(f.position.x,height,f.position.z,rect);
+    const x=THREE.MathUtils.clamp(p.x,rect.left+47,rect.right-47);
+    const y=THREE.MathUtils.clamp(p.y-16-pop.age*48-pop.offset,rect.top+18,rect.bottom-22);
+    pop.element.style.left=x+"px";
+    pop.element.style.top=y+"px";
+    pop.element.style.opacity=String(1-THREE.MathUtils.smoothstep(pop.age,.43,.78));
+}
+function updateCombatFeedback(delta) {
+    const rect=renderer.domElement.getBoundingClientRect();
+    for (const marker of shotReticles) positionShotReticle(marker,rect);
+    for (const f of [player,opponent]) {
+        const v=fighterVisuals.get(f);
+        if (v && v.hitFlash>0) {
+            v.hitFlash=Math.max(0,v.hitFlash-delta);
+            renderFighterFlash(v,THREE.MathUtils.clamp(v.hitFlash/.15,0,1));
+            if (!v.hitFlash) fighterHud(f).classList.remove("hit-feedback");
+        }
+    }
+    for (let i=damagePops.length-1;i>=0;i--) {
+        const pop=damagePops[i];
+        pop.age+=delta;
+        if (pop.age>=.78) { pop.element.remove(); damagePops.splice(i,1); }
+        else positionDamagePop(pop,rect);
+    }
+}
+function clearCombatFeedback() {
+    clearShotReticles();
+    for (const pop of damagePops) pop.element.remove();
+    damagePops.length=0;
+    for (const f of [player,opponent]) {
+        const v=fighterVisuals.get(f);
+        if (v) { v.hitFlash=0; renderFighterFlash(v,0); }
+        fighterHud(f).classList.remove("hit-feedback");
+    }
+}
+function markPassedShot(projectile) {
+    if (projectile.missPassed) return;
+    const direction=Math.sign(projectile.targetZ-projectile.launchZ);
+    const margin=bodyCollisionRadii(projectile.target).z+projectile.renderRadius+.10;
+    if (direction*(projectile.position.z-projectile.targetZ)>margin) {
+        projectile.missPassed=true;
+        projectile.missTime=0;
+        removeShotReticle(projectile);
+    }
+}
+//initialzes game over indicator
+let gameOver = true; // paused until the selection screen starts a match
+
+//moves character
+function moveCharacter(character, direction, delta) {
+
+    character.velocityX = 0;
+
+    if (gameOver) return;
+
+    const fraction = character.pendingTarget!==null ? character.energy/character.maxEnergy : character.attackEnergyFraction;
+    const committed = character.pendingTarget!==null || character.isBarraging || character.isAreaAttacking || (character.attackCommitTimer||0)>0;
+    const speed = character.moveSpeed * (committed ? (.48+.32*fraction) : 1);
+    const previousX = character.position.x;
+
+    character.position.x += direction * speed * delta;
+
+    character.position.x = THREE.MathUtils.clamp(
+        character.position.x, -5, 5
+    );
+
+    if (delta > 0) {
+        character.velocityX =
+            (character.position.x - previousX) / delta;
+    }
+}
+
+// Responsive orthographic presentation. Do not alter combat positions, speeds or hitboxes.
+const camera = new THREE.OrthographicCamera(-6, 6, 7, -7, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+// Modest retina rendering cap, rather than the full 3x iPhone backing buffer.
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+document.body.appendChild(renderer.domElement);
+
+function cameraFraming(width, height, area, landscape) {
+    const usableWidth = Math.max(1, area.right - area.left);
+    const usableHeight = Math.max(1, area.bottom - area.top);
+    const mode = landscape ? "landscape" : width / height >= 1.3 ? "wide" : "portrait";
+    const p = PRESENTATION_PROFILES[mode];
+    const angle = p.angle * Math.PI / 180;
+    const characterScale = p.characterScale;
+    const widthScale = usableWidth / p.divisor;
+
+    // The movement lane is still x = -5 .. +5, z = -5 / +5.
+    // Estimate the animation envelope conservatively as models grow.
+    const halfAnimationWidth = 0.9 * characterScale;
+    const halfAnimationDepth = 0.35 * characterScale;
+    const minWidth = 2 * (5 + halfAnimationWidth);
+    const low = -(5 + halfAnimationDepth) * Math.sin(angle) - .10 * characterScale;
+    const high = (5 + halfAnimationDepth) * Math.sin(angle)
+        + (2.15 * characterScale * p.clearance) * Math.cos(angle) + .10 * characterScale;
+    const desiredScale = widthScale * p.zoom;
+    const requestedCenter = (area.top + area.bottom) / 2
+        + usableHeight * p.verticalOffset / 100;
+    // Clamp vertical shifts to the free fitted area; with fit disabled the
+    // requested shift follows the approved presentation profile.
+    const verticalSpace = p.fit ? Math.max(1, 2 * Math.min(requestedCenter-area.top, area.bottom-requestedCenter)) : usableHeight;
+    const fitScale = Math.min(usableWidth / minWidth, verticalSpace / (high - low));
+    const scale = p.fit ? Math.min(desiredScale, fitScale) : desiredScale;
+    const halfWidth = width / (2 * scale);
+    const halfHeight = height / (2 * scale);
+    return {
+        angle, halfWidth, halfHeight, mode, scale,
+        capped: scale < desiredScale * .999,
+        targetY: (high + low) / (2 * Math.cos(angle)),
+        shiftY: (2 * requestedCenter / height - 1) * halfHeight
+    };
+}
+
+function resizeGame() {
+    const viewport = window.visualViewport;
+    const useVisual = viewport && Math.abs(viewport.scale - 1) < 0.02;
+    const width = Math.max(1, Math.floor(useVisual ? viewport.width : window.innerWidth));
+    const height = Math.max(1, Math.floor(useVisual ? viewport.height : window.innerHeight));
+    const landscape = width >= 580 && width / height >= 1.3 && (height <= 520 || width / height >= 1.85);
+    const body = document.body;
+    body.style.setProperty("--game-width", width + "px");
+    body.style.setProperty("--game-height", height + "px");
+    body.classList.toggle("compact-landscape", landscape);
+    const hudBottom = Math.max(...[...document.querySelectorAll(".fighter-hud")].map(el => el.getBoundingClientRect().bottom));
+    const controlsTop = Math.min(...["left", "right", "attack", "special"].map(id => document.getElementById(id).getBoundingClientRect().top));
+    const mode = landscape ? "landscape" : width / height >= 1.3 ? "wide" : "portrait";
+    const changedMode = presentationMode !== mode;
+    presentationMode = mode;
+    const hudFraction = currentPresentation().hudMargin / 100;
+    const side = width * currentPresentation().sideMargin / 100;
+    const top = Math.min(height * .49, Math.max(0, (hudBottom + 4) * hudFraction));
+    const bottom = Math.max(top + 1, height - Math.max(0, height - controlsTop + 4) * hudFraction);
+    const area = { left: side, right: width - side, top, bottom };
+    const frame = cameraFraming(width, height, area, landscape);
+    camera.left = -frame.halfWidth;
+    camera.right = frame.halfWidth;
+    camera.top = frame.halfHeight + frame.shiftY;
+    camera.bottom = -frame.halfHeight + frame.shiftY;
+    const distance = 25;
+    camera.position.set(0, frame.targetY + Math.sin(frame.angle) * distance, Math.cos(frame.angle) * distance);
+    camera.lookAt(0, frame.targetY, 0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    renderer.setSize(width, height);
+    if (changedMode) refreshPresentationScale();
+}
+
+let resizePending = false;
+function queueResize() {
+    if (resizePending) return;
+    resizePending = true;
+    requestAnimationFrame(() => { resizePending = false; resizeGame(); });
+}
+window.addEventListener("resize", queueResize);
+window.visualViewport?.addEventListener("resize", queueResize);
+resizeGame();
+
+// Manual aim: the visible line marks the opponent's movement lane.
+const aimLane = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-5, 0.035, opponent.position.z),
+        new THREE.Vector3(5, 0.035, opponent.position.z)
+    ]),
+    new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.65})
+);
+scene.add(aimLane);
+const aimMarker = new THREE.Mesh(
+    new THREE.RingGeometry(0.22, 0.32, 32),
+    new THREE.MeshBasicMaterial({color: 0xffee88, side: THREE.DoubleSide, depthTest: false})
+);
+aimMarker.rotation.x = -Math.PI / 2;
+aimMarker.visible = false;
+scene.add(aimMarker);
+let aimMarkerTimer = 0;
+
+renderer.domElement.addEventListener("pointerdown", event => {
+    if (gameOver || isWatching() || event.button !== 0) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    camera.updateMatrixWorld();
+    // Both lane endpoints have equal camera depth: screen X maps linearly to lane X.
+    const left = new THREE.Vector3(-5, opponent.manualAimHeight * currentPresentation().characterScale, opponent.position.z).project(camera);
+    const right = new THREE.Vector3(5, opponent.manualAimHeight * currentPresentation().characterScale, opponent.position.z).project(camera);
+    const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+    const leftPx = (left.x + 1) * rect.width / 2;
+    const rightPx = (right.x + 1) * rect.width / 2;
+    const laneY = (1 - left.y) * rect.height / 2;
+    const foot = new THREE.Vector3(0, 0, opponent.position.z).project(camera);
+    const head = new THREE.Vector3(0, (opponent.bodyHeight + opponent.headHeight) * currentPresentation().characterScale, opponent.position.z).project(camera);
+    const footY = (1-foot.y)*rect.height/2, headY = (1-head.y)*rect.height/2;
+    const topY = Math.min(footY,headY)-20, bottomY = Math.max(footY,headY)+20;
+    if (py < topY || py > bottomY || px < leftPx - 16 || px > rightPx + 16) return;
+    event.preventDefault();
+    const x = THREE.MathUtils.clamp(-5 + 10 * (px - leftPx) / (rightPx - leftPx), -5, 5);
+    if (startAttack(player, opponent, player.manualAttack, x)) {
+        aimMarker.position.set(x, 0.06, opponent.position.z);
+        aimMarker.visible = true;
+        aimMarkerTimer = 0.65;
+    }
+});
+
+let direction = 0;
+
+
+
+function bindMovement(id, value) {
+
+	const button = document.getElementById(id);
+	button.addEventListener("pointerdown", (event) => {
+        if (gameOver || isWatching()) return;
+		event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      direction = value;
+	});
+
+	button.addEventListener("lostpointercapture", () => {
+		if (direction === value) direction = 0;
+	});
+}
+
+bindMovement("left", -1);
+bindMovement("right", 1);
+
+document.getElementById("attack")
+    .addEventListener("pointerdown", (event) => {
+        if (isWatching()) return;
+        event.preventDefault();
+            startAttack(player, opponent, player.autoAttack);
+
+    });
+
+
+const specialButton =
+    document.getElementById("special");
+
+const attackControl =
+    document.getElementById("attack");
+
+specialButton.addEventListener(
+    "pointerdown",
+    (event) => {
+        if (isWatching()) return;
+        event.preventDefault();
+
+        startAttack(
+            player,
+            opponent,
+            "special"
+        );
+    }
+);
+
+
+
+// Save only game-specific properties, preserving the Three.js scene objects.
+const groupProperties = new Set(Object.keys(new THREE.Group()));
+function captureFighterState(character) {
+    return freezeDefinition(copyFighterData(Object.fromEntries(Object.entries(character).filter(([key]) =>
+        !groupProperties.has(key)))));
+}
+let initialPlayerState = captureFighterState(player);
+let initialOpponentState = captureFighterState(opponent);
+
+function disposeAreaVisuals(character) {
+    // Remove any remaining area-attack visuals before clearing combat state.
+    for (const key of ["areaMarker", "areaProjectile"]) {
+        const mesh = character[key];
+        if (mesh) {
+            if (key === "areaProjectile") detachProjectileVisual(mesh);
+            else {
+                scene.remove(mesh);
+                mesh.geometry.dispose();
+                mesh.material.dispose();
+            }
+            character[key] = null;
+        }
+    }
+}
+
+function resetFighter(character, initialState, laneZ) {
+    disposeAreaVisuals(character);
+    for (const key of Object.keys(character)) {
+        if (!groupProperties.has(key) && !Object.hasOwn(initialState, key)) {
+            delete character[key];
+        }
+    }
+    Object.assign(character, copyFighterData(initialState));
+    character.position.set(0, 0, laneZ);
+    resetVisual(character);
+    updateCharacterVisuals(character);
+}
+
+function beginMatch() {
+    watchPaused = false;
+    watchElapsed = 0;
+    document.getElementById("watchPause").textContent = "Pause";
+    document.getElementById("watchClock").textContent = "0:00";
+    document.getElementById("watchToolbar").hidden = !isWatching();
+    document.body.classList.toggle("watching",isWatching());
+    clearCombatFeedback();
+    direction = 0;
+    aimMarkerTimer = 0;
+    aimMarker.visible = false;
+    document.getElementById("result").hidden = true;
+    document.getElementById("resultText").textContent = "";
+    selectionOpen = false;
+    document.getElementById("selection").hidden = true;
+    document.body.classList.remove("selecting");
+    document.body.dataset.controlLayout = matchControlLayout;
+    gameOver = false;
+    previousTime = performance.now();
+    updateMatchNames();
+    updateHUD();
+    updateControls();
+    resizeGame();
+    renderer.render(scene, camera);
+}
+function restartMatch(event) {
+    if (!gameOver || selectionOpen) return;
+    if (event && event.cancelable) event.preventDefault();
+    while (projectiles.length) removeProjectile(projectiles.length - 1);
+    resetFighter(player, initialPlayerState, MATCH_ROLES.player.laneZ);
+    resetFighter(opponent, initialOpponentState, MATCH_ROLES.opponent.laneZ);
+    beginMatch();
+}
+
+function disposeFighter(fighter) {
+    detachVisual(fighter);
+    disposeAreaVisuals(fighter);
+    scene.remove(fighter);
+    for (const mesh of fighter.children) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+    }
+}
+
+function updateMatchNames() {
+    for (const [role, fighter] of [["player", player], ["opponent", opponent]]) {
+        document.querySelector("#"+role+"HUD .hud-role").textContent = isWatching() ? (role==="player"?"Near":"Far") : (role==="player"?"Player":"Opponent");
+        document.getElementById(role + "Name").textContent =
+            fighter.fighterName;
+        document.getElementById(role + "HealthFill").style.background =
+            player.characterId === opponent.characterId ? (role === "player" ? "#6499ef" : "#ef6666") :
+            "#" + fighter.baseColor.toString(16).padStart(6, "0");
+    }
+}
+
+async function startSelectedMatch() {
+    if (!selectionOpen || loadingMatch) return;
+    loadingMatch = true;
+    const button = document.getElementById("startMatch");
+    const status = document.getElementById("matchStatus");
+    status.classList.remove("error");
+    button.disabled = true; button.textContent = "Loading fighters…";
+    const modeInputs = [...document.querySelectorAll('input[name="match-mode"]')];
+    matchMode = modeInputs.find(input=>input.checked)?.value==="watch" ? "watch" : "play";
+    const difficultyInputs = [...document.querySelectorAll('input[name="difficulty"]')];
+    const requestedDifficulty = difficultyInputs.find(input=>input.checked)?.value;
+    matchDifficulty = isWatching() ? "standard" : (Object.hasOwn(DIFFICULTY,requestedDifficulty) ? requestedDifficulty : "family");
+    const layoutInputs = [...document.querySelectorAll('input[name="control-layout"]')];
+    const requestedLayout = layoutInputs.find(input=>input.checked)?.value;
+    matchControlLayout = CONTROL_LAYOUTS.includes(requestedLayout) ? requestedLayout : "compact-right";
+    for (const input of [...modeInputs,...difficultyInputs,...layoutInputs]) input.disabled = true;
+    const keys = [...new Set([selectedFighters.player, selectedFighters.opponent])];
+    try {
+        // Load only the selected fighters, sequentially to limit peak memory.
+        // Clear the previous match first; mirror matches share one source asset.
+        while (projectiles.length) removeProjectile(projectiles.length - 1);
+        disposeFighter(player);
+        disposeFighter(opponent);
+        releaseMatchAssets();
+        player = spawnFighter(selectedFighters.player, "player");
+        opponent = spawnFighter(selectedFighters.opponent, "opponent");
+        for (const key of keys) {
+            status.textContent = "Loading " + CHARACTER_ROSTER[key].name + "…";
+            matchAssets.set(key, await loadModel(key));
+        }
+        attachVisual(player, matchAssets.get(player.characterId));
+        attachVisual(opponent, matchAssets.get(opponent.characterId));
+        initialPlayerState = captureFighterState(player);
+        initialOpponentState = captureFighterState(opponent);
+        status.textContent = "";
+        beginMatch();
+    } catch (error) {
+        console.error(error);
+        // Do not silently start a placeholder match if a required model is missing.
+        // Keep the selection screen usable, even if cleanup itself fails.
+        try { detachVisual(player); detachVisual(opponent); releaseMatchAssets(); }
+        catch (cleanupError) { console.error("Match cleanup:",cleanupError); }
+        selectionOpen = true;
+        document.getElementById("selection").hidden = false;
+        document.body.classList.add("selecting");
+        status.classList.add("error");
+        status.textContent = "Could not load the fighters. Check your connection and try again.";
+    } finally {
+        loadingMatch = false;
+        button.disabled = false; button.textContent = isWatching() ? "Watch match" : "Start match";
+        for (const input of [...modeInputs,...difficultyInputs,...layoutInputs]) input.disabled = false;
+    }
+}
+
+function renderSelection() {
+    for (const role of ["player", "opponent"]) {
+        const container = document.getElementById(role + "Choices");
+        container.replaceChildren();
+        for (const key of ROSTER_KEYS) {
+            const definition = CHARACTER_ROSTER[key];
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "fighter-option";
+            button.dataset.fighter = key;
+            button.setAttribute("aria-pressed", String(selectedFighters[role] === key));
+            const name = document.createElement("span");
+            name.textContent = definition.name;
+            const portrait = document.createElement("img");
+            portrait.className = "fighter-portrait";
+            portrait.src = FIGHTER_PORTRAITS[key];
+            portrait.alt = ""; // The adjacent name already provides the accessible label.
+            portrait.width = 144;
+            portrait.height = 144;
+            portrait.draggable = false;
+            portrait.decoding = "async";
+            button.append(portrait, name);
+            button.addEventListener("click", () => {
+                if (!selectionOpen || loadingMatch) return;
+                selectedFighters[role] = key;
+                for (const option of container.children) {
+                    option.setAttribute("aria-pressed", String(option.dataset.fighter === key));
+                }
+            });
+            container.append(button);
+        }
+    }
+}
+
+function openSelection() {
+    if ((!gameOver && !isWatching()) || selectionOpen) return;
+    gameOver = true;
+    watchPaused = false;
+    document.getElementById("watchToolbar").hidden = true;
+    selectionOpen = true;
+    clearCombatFeedback();
+    direction = 0;
+    document.getElementById("result").hidden = true;
+    document.body.classList.add("selecting");
+    document.getElementById("selection").hidden = false;
+    document.getElementById("matchStatus").textContent = "";
+    document.getElementById("matchStatus").classList.remove("error");
+    renderSelection();
+}
+
+function renderMatchModeSelection() {
+    const watch = document.querySelector('input[name="match-mode"]:checked')?.value==="watch";
+    document.getElementById("playSettings").hidden = watch;
+    document.getElementById("watchInfo").hidden = !watch;
+    document.getElementById("playerChoiceTitle").textContent = watch ? "Near fighter (CPU)" : "Your fighter";
+    document.getElementById("opponentChoiceTitle").textContent = watch ? "Far fighter (CPU)" : "Opponent (CPU)";
+    document.getElementById("startMatch").textContent = watch ? "Watch match" : "Start match";
+}
+for (const input of document.querySelectorAll('input[name="match-mode"]')) {
+    input.addEventListener("change",renderMatchModeSelection);
+}
+document.getElementById("watchPause").addEventListener("click",()=>{
+    if (!isWatching() || gameOver || selectionOpen) return;
+    watchPaused = !watchPaused;
+    document.getElementById("watchPause").textContent = watchPaused ? "Resume" : "Pause";
+});
+document.getElementById("watchRestart").addEventListener("click",()=>{
+    if (!isWatching() || selectionOpen) return;
+    gameOver = true;
+    restartMatch();
+});
+document.getElementById("watchChange").addEventListener("click",openSelection);
+renderMatchModeSelection();
+document.getElementById("startMatch").addEventListener("click", startSelectedMatch);
+document.getElementById("changeFighters").addEventListener("click", openSelection);
+renderSelection();
+document.getElementById("startMatch").disabled = false;
+
+const restartButton = document.getElementById("restart");
+restartButton.addEventListener("pointerup", restartMatch);
+restartButton.addEventListener("click", restartMatch);
+
+window.addEventListener("keydown", (event) => {
+    if (gameOver || isWatching()) return;
+    if (event.key === "ArrowLeft") direction = -1;
+    if (event.key === "ArrowRight") direction = 1;
+});
+
+window.addEventListener("keyup", (event) => {
+    if (event.key === "ArrowLeft" && direction === -1) {
+        direction = 0;
+    }
+
+    if (event.key === "ArrowRight" && direction === 1) {
+        direction = 0;
+    }
+});
+
+function refreshPresentationScale() {
+    for (const fighter of [player, opponent]) {
+        const visual = fighterVisuals.get(fighter);
+        if (visual) visual.anchor.scale.setScalar(visual.baseScale * currentPresentation().characterScale);
+    }
+    for (const projectile of projectiles) syncProjectileVisual(projectile);
+}
+let previousTime = performance.now();
+
+//###ANIMATION LOOP###
+renderer.setAnimationLoop((time) => {
+
+   const delta = Math.min(
+       Math.max(0, (time - previousTime) / 1000), 0.05
+   );
+
+   previousTime = time;
+
+    if (selectionOpen) return;
+    if (isWatching() && watchPaused && !gameOver) { renderer.render(scene,camera); return; }
+    updateAnimatedFighter(player, delta);
+    updateAnimatedFighter(opponent, delta);
+    if (gameOver) {
+        updateCombatFeedback(delta);
+        renderer.render(scene, camera);
+        return;
+    }
+	
+	//Update the timers
+
+	player.attackTimer = Math.max(
+   	0, player.attackTimer - delta
+	);
+
+	opponent.attackTimer = Math.max(
+		0, opponent.attackTimer - delta
+	);
+	
+	updateAttack(player, delta);
+	updateAttack(opponent, delta);
+
+    updateEnergy(player, delta);
+    updateEnergy(opponent, delta);
+    updateSpecialCharge(player, delta);
+    updateSpecialCharge(opponent, delta);
+
+
+    updateBarrage(player, delta);
+    updateBarrage(opponent, delta);
+
+    updateAreaAttack(player, delta);
+    updateAreaAttack(opponent, delta);
+    if (gameOver) return;
+
+    // Both controller slots use identical AI; movement for both completes
+    // before either samples target motion or starts an attack.
+    const pairs = [[player,opponent],[opponent,player]];
+    const dodging = new Map();
+    for (const [fighter,rival] of pairs) {
+        if (fighter.health<=0) continue;
+        if (fighter.controller === "human") {
+            moveCharacter(fighter,direction,delta);
+            continue;
+        }
+        updateNpcPhase(fighter);
+        fighter.areaReuseTimer = Math.max(0,fighter.areaReuseTimer-delta);
+        const evading = updateNpcEvasion(fighter,rival,delta);
+        dodging.set(fighter,evading);
+        if (!evading) updateNpcMovement(fighter,delta);
+    }
+    for (const [fighter,rival] of pairs) {
+        if (fighter.controller === "cpu") updateNpcOffense(fighter,rival,delta,dodging.get(fighter));
+    }
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+
+		const projectile = projectiles[i];
+        const previousPosition = projectile.position.clone();
+        const previousRadius = projectile.renderRadius;
+
+   	projectile.simPosition.addScaledVector(
+			projectile.velocity, delta
+		);
+        syncProjectileVisual(projectile);
+        if (checkHit(projectile, previousPosition, previousRadius)) {
+            applyDamage(projectile.target, projectile.damage);
+            removeProjectile(i);
+            if (gameOver) break;
+            continue;
+        }
+        markPassedShot(projectile);
+        poseProjectile(projectile,delta);
+        if (Math.abs(projectile.simPosition.z)>8 || Math.abs(projectile.simPosition.x)>6) {
+            removeProjectile(i);
+        }
+	}
+
+    if (isWatching()) {
+        watchElapsed += delta;
+        const secs = Math.floor(watchElapsed);
+        document.getElementById("watchClock").textContent = Math.floor(secs/60)+":"+String(secs%60).padStart(2,"0");
+        finishSpectatorFrame();
+    }
+    aimMarkerTimer = Math.max(0, aimMarkerTimer - delta);
+    aimMarker.visible = aimMarkerTimer > 0;
+    updateHUD();
+
+	updateCharacterVisuals(player);
+	updateCharacterVisuals(opponent);
+
+    updateControls();
+    updateCombatFeedback(delta);
+
+	renderer.render(scene, camera);
+
+});
+</script>
+
+</body>
+
+</html>
